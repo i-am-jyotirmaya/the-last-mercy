@@ -6,16 +6,27 @@
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
     />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#10050b" />
     <title>The Last Mercy · The Causeway</title>
-    <script type="module" crossorigin src="./assets/index-Cs1lLQsi.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-CbbFsiP4.css">
+    <script type="module" crossorigin src="./assets/index-CG-FcC1R.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-hT-Ofdpg.css">
   </head>
   <body>
     <main>
+      <header>
+        <button class="icon" aria-label="Toggle sound" id="audio">
+          <i data-lucide="volume-2"></i><i data-lucide="volume-x"></i>
+        </button>
+        <button class="icon" id="fullscreen" aria-label="Toggle fullscreen">
+          <i data-lucide="maximize"></i><i data-lucide="minimize"></i>
+        </button>
+      </header>
+      <div id="screenHint" hidden role="status"></div>
       <canvas id="world" aria-label="The Causeway"></canvas>
       <div id="hud" hidden>
-        <div id="weapon"></div>
+        <div id="weapon"><div id="coil"></div></div>
         <div id="flash"></div>
         <div id="beam"></div>
         <div id="injury"></div>
@@ -27,8 +38,11 @@
         <div id="marker" hidden><i data-lucide="diamond"></i><span></span></div>
         <div id="vitals">
           <div id="face"></div>
-          <div id="health"><strong>100</strong><meter min="0" max="100"></meter></div>
+          <div id="health">
+            <strong>100</strong><span id="ward"></span><meter min="0" max="100"></meter>
+          </div>
         </div>
+        <div id="loot" hidden></div>
         <div id="subtitles" aria-live="polite"></div>
         <div id="stick"><span></span></div>
         <button id="fire" aria-label="Charge Pulsar"><i data-lucide="zap"></i></button>
@@ -38,14 +52,6 @@
       <div id="embers"></div>
       <section id="menu">
         <div id="cover">
-          <header>
-            <button class="icon" aria-label="Toggle sound" id="audio">
-              <i data-lucide="volume-2"></i><i data-lucide="volume-x"></i>
-            </button>
-            <button class="icon" id="fullscreen" aria-label="Toggle fullscreen">
-              <i data-lucide="maximize"></i><i data-lucide="minimize"></i>
-            </button>
-          </header>
           <div id="title">
             <h1><span class="ornament">The</span><span>Last</span> <span>Mercy</span></h1>
             <div class="chapter"><i></i> I &nbsp;·&nbsp; The Causeway <i></i></div>
@@ -68,8 +74,8 @@
             <dd>Hold click / Space</dd>
             <dt>Interact</dt>
             <dd>E</dd>
-            <dt>Pause &nbsp; / &nbsp; Mute</dt>
-            <dd>P &nbsp; / &nbsp; M</dd>
+            <dt>Pause / Mute / Fullscreen</dt>
+            <dd>P / M / F</dd>
           </dl>
           <dl id="touchHelp" hidden>
             <dt>Move</dt>
