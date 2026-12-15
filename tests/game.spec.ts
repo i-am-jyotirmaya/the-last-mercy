@@ -86,3 +86,31 @@ test('approaching a vat from the side stops outside its shell', () => {
   for (let i = 0; i < 15; i++) game.step({ ...idle, right: -1 }, 0.05)
   expect(game.player.x).toBeCloseTo(-3.56)
 })
+
+test('acceleration and coasting stay consistent across render rates', () => {
+  function run(fps: number) {
+    const game = new Game(() => {})
+    for (let i = 0; i < fps; i++) game.step({ ...idle, forward: 1 }, 1 / fps)
+    const atRelease = game.player.y
+    for (let i = 0; i < fps / 2; i++) game.step(idle, 1 / fps)
+    expect(game.player.y).toBeGreaterThan(atRelease)
+    expect(game.velocity.length()).toBeLessThan(0.01)
+    return game.player.y
+  }
+  expect(Math.abs(run(30) - run(120))).toBeLessThan(0.04)
+})
+
+test('Custodian commits to a marked location that can be dodged', () => {
+  const game = new Game(() => {})
+  game.phase = 'boss'
+  game.gateLift = 1
+  game.player.set(0, 30)
+  game.enemies = [game.boss]
+  game.boss.age = 3
+  game.boss.casts = 1
+  game.step(idle, 0.05)
+  expect(game.boss.pattern).toBe('rupture')
+  for (let i = 0; i < 31; i++) game.step({ ...idle, right: 1 }, 0.05)
+  expect(game.health).toBe(100)
+  expect(game.boss.aim.x).toBe(0)
+})

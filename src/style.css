@@ -727,3 +727,17 @@ body:has(#hud:not([hidden])) header {
     font-size: 13px;
   }
 }
+#threatLeft,
+#threatRight {
+  position: absolute;
+  top: 43%;
+  color: #ff654c;
+  font-size: 8vh;
+  text-shadow: 0 0 12px #ff201b;
+}
+#threatLeft {
+  left: var(--safe);
+}
+#threatRight {
+  right: var(--safe);
+}

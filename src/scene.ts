@@ -1,3 +1,4 @@
+import { attacks } from './encounters'
 import { registers } from './census'
 import { fixtures } from './level'
 import { prop, bake } from './models'
@@ -40,6 +41,15 @@ function softDisc() {
 }
 
 export class Causeway {
+  private danger = new THREE.Mesh(
+    new THREE.RingGeometry(1.98, 2.15, 64),
+    new THREE.MeshBasicMaterial({
+      color: 0xff2424,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+  )
   private renderer: THREE.WebGLRenderer
   private scene = new THREE.Scene()
   private camera = new THREE.PerspectiveCamera(64, 1, 0.04, 85)
@@ -61,7 +71,8 @@ export class Causeway {
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false })
     this.scene.fog = new THREE.FogExp2(0x650d20, 0.037)
-    this.scene.add(this.door)
+    this.danger.rotateX(-PI / 2)
+    this.scene.add(this.door, this.danger)
     this.resize()
   }
 
@@ -289,6 +300,7 @@ export class Causeway {
       sprite.name = key
     }
     selectCell(sprite.material.map!, grids[key], index)
+    sprite.material.rotation = 0
     sprite.visible = true
     sprite.position.set(pos.x, y, -pos.y)
     sprite.scale.setScalar(size)
@@ -340,7 +352,12 @@ export class Causeway {
   draw(game: Game) {
     const { time, yaw, pitch, player } = game
     this.camera.position.set(player.x, 1.55 + game.bob, -player.y)
-    this.camera.rotation.set(pitch + game.flash * 0.019, -yaw, game.damage * 0.032, 'YXZ')
+    this.camera.rotation.set(
+      pitch + game.flash * 0.019,
+      -yaw,
+      game.damage * 0.032 - game.lean,
+      'YXZ',
+    )
     const sky = this.maps.vista
     const width = Math.min(0.96, this.camera.aspect * 0.43)
     sky.repeat.set(width, 0.92)
@@ -358,19 +375,44 @@ export class Causeway {
       if (!game.records.includes(i))
         this.sprite('effects', frame(clips.effects.portal, time), pos, 2.8, 0.83 + 0.08 * pulse)
     }
+    const boss = game.boss
+    this.danger.visible = boss.health > 0 && boss.attack > 0 && boss.pattern === 'rupture'
+    if (this.danger.visible) {
+      this.danger.position.set(boss.aim.x, 0.08, -boss.aim.y)
+      this.danger.material.opacity = 0.73 + 0.25 * sin(time * 23)
+    }
     for (const foe of game.enemies) {
       const { health, death, hurt, attack, age, pos, size, kind } = foe
       const actor = clips.unfinished
+      const anticipation = attack > 0 ? 1 - attack / attacks[foe.pattern].windup : 0
+      const gait = foe.stride * 0.62
+      const moving = foe.velocity.length() > 0.18
       const index = !health
         ? frame(actor.death, death)
         : hurt > 0
           ? frame(actor.hurt, 0.22 - hurt)
           : attack > 0
-            ? frame(actor.attack, Math.max(0, 0.32 - attack))
-            : frame(age < 2 ? actor.idle : actor.move, age)
+            ? frame(actor.attack, anticipation * 0.32)
+            : moving
+              ? frame(actor.move, gait)
+              : frame(actor.idle, Math.max(0, age) + Math.abs(foe.seed))
       this.shadow(pos, size)
       const float = health && foe === game.boss ? 0.52 + sin(time * 3) * 0.19 : -0.035
       const sprite = this.sprite(kind, index, pos, size * 0.5 + float, size)
+      if (health) {
+        const lift = moving ? Math.abs(sin((gait * PI) / 0.21)) * 0.055 : 0
+        const breath = sin(time * 3 + foe.seed) * 0.012
+        const stretch = breath + 0.055 * sin(anticipation * PI) - hurt * 0.26
+        sprite.scale.y = size * (1 + stretch)
+        sprite.position.y += lift + size * stretch * 0.5
+        sprite.material.rotation = sin((gait * PI) / 0.21) * 0.026 * (moving ? 1 : 0) - hurt * 0.24
+        if (attack > 0)
+          sprite.material.color.setRGB(
+            1 + anticipation * 1.7,
+            1 - 0.4 * anticipation,
+            1 - 0.4 * anticipation,
+          )
+      }
       if (hurt > 0.14) sprite.material.color.setRGB(2, 0.65, 0.65)
       if (attack > 0 && kind !== 'unfinished') {
         this.sprite(
@@ -403,8 +445,18 @@ export class Causeway {
         1.7,
       ).material.color.setRGB(2, 0.12, 0.85)
     }
-    for (const bolt of game.bolts)
-      this.sprite('effects', frame(clips.effects.plasma, time % 0.44), bolt.pos, 1.45, 1.45)
+    for (const bolt of game.bolts) {
+      for (let i = 0; i < 3; i++) {
+        const trail = bolt.pos.clone().addScaledVector(bolt.velocity, -0.042 * i)
+        this.sprite(
+          'effects',
+          frame(clips.effects.plasma, (time + i * 0.07) % 0.44),
+          trail,
+          1.45,
+          1.4 - i * 0.4,
+        )
+      }
+    }
     for (const effect of game.effects)
       this.sprite(
         'effects',

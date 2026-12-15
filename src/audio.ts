@@ -42,8 +42,23 @@ export function toggleMute() {
   return muted
 }
 
+const variations = [0.95, 1.05, 0.99, 1.08, 0.92, 1.01]
+const takes = new Map<string, number>()
 export function sound(name: keyof typeof cues, pan = 0) {
   const id = effects.play(name)
+  const take = takes.get(name) ?? 0
+  takes.set(name, (take + 1) % variations.length)
+  const creature = /^(unfinished|penitent|custodian)-/.test(name)
+  if (creature || name.startsWith('pulsar') || name.startsWith('step')) {
+    const rate = variations[take]
+    effects.rate(creature ? 1 + (rate - 1) * 2 : rate, id)
+    if (name.endsWith('-attack') && take % 2 === 1) {
+      const echo = effects.play(name)
+      effects.rate(0.68, echo)
+      effects.volume(0.13, echo)
+      if (Howler.usingWebAudio) effects.stereo(pan * 0.5, echo)
+    }
+  }
   effects.volume(cues[name].volume * 0.8, id)
   if (Howler.usingWebAudio) effects.stereo(pan * 0.75, id)
 }

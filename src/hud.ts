@@ -35,6 +35,18 @@ export function drawHUD(game: Game) {
   )
   el('use').hidden = !game.action
   text(el('use'), (touch ? '' : '[E]  ') + game.action)
+  const threats = game.enemies.filter((e) => e.health > 0)
+  let left = false,
+    right = false
+  const edge = Math.atan((innerWidth / innerHeight) * 0.61)
+  for (const foe of threats) {
+    const angle = Math.atan2(foe.pos.x - player.x, foe.pos.y - player.y) - game.yaw
+    const relative = Math.atan2(Math.sin(angle), Math.cos(angle))
+    if (relative < -edge) left = true
+    if (relative > edge) right = true
+  }
+  el('threatLeft').hidden = !left
+  el('threatRight').hidden = !right
   const marker = el('marker')
   marker.hidden = game.destination === null || game.canUse
   if (game.destination !== null) {

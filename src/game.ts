@@ -1,3 +1,4 @@
+import { attacks, angles, steer, nextAttack, type Attack } from './encounters'
 import { registers, type Verdict } from './census'
 import { fixtures } from './level'
 import { MathUtils, Vector2 } from 'three'
@@ -27,6 +28,12 @@ function enemy(kind: Creature, x: number, z: number, size: number, health: numbe
   return {
     kind,
     pos: new Vector2(x, z),
+    velocity: new Vector2(),
+    aim: new Vector2(),
+    pattern: 'swipe' as Attack,
+    casts: 0,
+    seed: x * 0.81 + z * 0.42,
+    stride: 0,
     size,
     health,
     maxHealth: health,
@@ -74,6 +81,8 @@ export class Game {
   yaw = 0
   pitch = 0
   health = 100
+  velocity = new Vector2()
+  lean = 0
   walk = 0
   bob = 0
   gateLift = 0
@@ -235,7 +244,10 @@ export class Game {
     this.charge = 0
     this.cooldown = recovery
     const foe = this.target
-    if (!foe) return
+    if (!foe) {
+      this.sound('stone')
+      return
+    }
     this.hit = 1
     foe.health--
     foe.hurt = 0.22
@@ -249,6 +261,7 @@ export class Game {
     this.sound(foe.health ? `${foe.kind}-hurt` : `${foe.kind}-death`, this.pan(pos))
     if (!foe.health) {
       this.kills++
+      this.sound('splatter', this.pan(pos))
       if (foe !== this.boss) this.cells.push(foe.pos.clone())
       if (foe === this.boss) {
         this.bolts = []
@@ -306,36 +319,78 @@ export class Game {
       return
     }
     foe.age += dt
-    if (foe.age < 2) {
-      if (foe.age === dt) this.sound(`${foe.kind}-alert`, this.pan(foe.pos))
-      return
-    }
+    foe.hurt = Math.max(0, foe.hurt - dt)
+    const wake = 0.25 + Math.abs(sin(foe.seed)) * 0.85
+    if (foe.age >= wake && foe.age - dt < wake) this.sound(`${foe.kind}-alert`, this.pan(foe.pos))
+    if (foe.age < 2) return
     foe.cooldown -= dt
-    foe.hurt -= dt
+    const boss = foe === this.boss
     const delta = this.player.clone().sub(foe.pos)
     const distance = delta.length()
-    const boss = foe === this.boss
-    const ranged = boss || foe.kind === 'penitent'
-    const reach = boss ? 17 : ranged ? 7 : 1.55
-    if (boss) foe.pos.x = 2.6 * sin((foe.age - 2) * 0.64)
     if (foe.attack > 0) {
-      foe.attack -= dt
-      if (foe.attack <= 0) {
-        if (ranged) {
-          this.bolts.push({
-            pos: foe.pos.clone(),
-            velocity: delta.normalize().multiplyScalar(boss ? 6 : 4.5),
-          })
-        } else if (distance < reach + 0.45) this.hurt(12)
+      foe.attack = Math.max(0, foe.attack - dt)
+      if (foe.pattern === 'lunge' && foe.attack < 0.24) {
+        const leap = foe.aim.clone().sub(foe.pos)
+        foe.pos.add(leap.clampLength(0, Math.min(dt * 8.5, Math.max(0, distance - 1.1))))
       }
+      if (!boss) this.resolveProps(foe.pos)
+      if (!foe.attack) this.release(foe)
       return
     }
-    if (distance > reach) {
-      foe.pos.addScaledVector(delta.normalize(), dt * foe.speed)
-    } else if (foe.cooldown <= 0) {
-      foe.attack = boss ? 0.8 : 0.48
-      foe.cooldown = boss ? 2.2 : 1.95
-      this.sound(`${foe.kind}-attack`, this.pan(foe.pos))
+    if (boss) {
+      const desired = new Vector2(2.85 * sin(foe.age * 0.9), 40 + 1.4 * cos(foe.age * 0.76))
+      foe.pos.lerp(desired, 1 - Math.exp(-dt * 1.55))
+    } else {
+      steer(foe, this.enemies, delta, dt)
+      this.resolveProps(foe.pos)
+      foe.pos.clamp(new Vector2(-4.1, -3), new Vector2(4.1, gate - 1.4))
+    }
+    const reach = boss ? 19 : foe.kind === 'penitent' ? 8 : 3.1
+    if (foe.cooldown > 0 || foe.hurt > 0 || distance > reach) return
+    foe.pattern = nextAttack(foe, distance)
+    foe.aim.copy(this.player)
+    foe.velocity.set(0, 0)
+    const attack = attacks[foe.pattern]
+    foe.attack = attack.windup
+    foe.cooldown = attack.rest * (boss && foe.health <= 6 ? 0.84 : 1)
+    foe.casts++
+    this.sound(`${foe.kind}-attack`, this.pan(foe.pos))
+    if (foe.pattern === 'rupture') this.tell('Move out of the red circle.', attack.windup)
+  }
+
+  private release(foe: Enemy) {
+    const { pattern, pos, aim } = foe
+    if (pattern === 'swipe' || pattern === 'lunge') {
+      if (pos.distanceTo(this.player) < 2 && aim.distanceTo(this.player) < 1.6)
+        this.hurt(pattern === 'lunge' ? 16 : 12)
+      return
+    }
+    if (pattern === 'rupture') {
+      this.sound('portal', this.pan(aim))
+      this.effects.push({ pos: aim.clone(), age: 0, height: 1, kind: 'plasma' })
+      if (aim.distanceTo(this.player) < 2.15) this.hurt(24)
+      return
+    }
+    const boss = foe === this.boss
+    const direction = aim.clone().sub(pos).normalize()
+    for (const angle of angles(pattern, boss && foe.health <= 6)) {
+      const velocity = direction
+        .clone()
+        .rotateAround(new Vector2(), angle)
+        .multiplyScalar(boss ? 7.4 : 5.3)
+      this.bolts.push({ pos: pos.clone(), velocity })
+    }
+    this.sound('deflect', this.pan(pos))
+  }
+
+  private resolveProps(pos: Vector2) {
+    for (const { x, z, radius } of fixtures) {
+      const offset = pos.clone().sub(new Vector2(x, z))
+      if (offset.length() < radius + 0.32) pos.set(x, z).add(offset.setLength(radius + 0.32))
+    }
+    for (const crate of [...this.crates, ...registers.map((r) => r.pos)]) {
+      const offset = pos.clone().sub(crate)
+      if (offset.length() < 1.1) pos.copy(crate).add(offset.setLength(1.1))
     }
   }
 
@@ -344,22 +399,17 @@ export class Game {
     this.pitch = clamp(this.pitch + input.pitch, -0.76, 0.76)
     const direction = new Vector2(input.right, input.forward).clampLength(0, 1)
     const before = this.player.clone()
-    this.player.addScaledVector(direction.rotateAround(new Vector2(), -this.yaw), dt * 4.6)
+    const desired = direction.rotateAround(new Vector2(), -this.yaw).multiplyScalar(4.85)
+    this.velocity.lerp(desired, 1 - Math.exp(-dt * (desired.lengthSq() ? 13 : 19)))
+    this.player.addScaledVector(this.velocity, dt)
+    this.lean = MathUtils.damp(this.lean, input.right * 0.018, 8, dt)
     for (const foe of this.enemies) {
       if (!foe.health) continue
       const away = this.player.clone().sub(foe.pos)
       const gap = foe === this.boss ? 2.8 : 1.12
       if (away.length() < gap) this.player.copy(foe.pos).add(away.setLength(gap))
     }
-    for (const { x, z, radius } of fixtures) {
-      const offset = this.player.clone().sub(new Vector2(x, z))
-      if (offset.length() < radius + 0.32)
-        this.player.set(x, z).add(offset.setLength(radius + 0.32))
-    }
-    for (const crate of [...this.crates, ...registers.map((r) => r.pos)]) {
-      const offset = this.player.clone().sub(crate)
-      if (offset.length() < 1.1) this.player.copy(crate).add(offset.setLength(1.1))
-    }
+    this.resolveProps(this.player)
     const beyond = this.phase === 'boss' || this.phase === 'heart'
     const limit = this.gateLift < 0.85 ? gate - 1.25 : this.phase === 'boss' ? 37 : altar - 1
     this.player.y = clamp(this.player.y, beyond ? gate + 1 : -3, limit)
@@ -367,14 +417,29 @@ export class Game {
     this.player.x = clamp(this.player.x, -width, width)
     const moved = before.distanceTo(this.player)
     this.walk += moved
-    this.bob = moved > 0.001 ? sin(this.walk * 2.25) * 0.045 : 0
+    this.bob = MathUtils.damp(
+      this.bob,
+      sin(this.walk * 2.25) * 0.043 * Math.min(1, moved / Math.max(0.0001, dt * 3)),
+      16,
+      dt,
+    )
     if (this.walk > this.nextStep) {
       this.nextStep = this.walk + 1.4
-      this.sound(this.walk % 2.8 > 1.4 ? 'step1' : 'step2')
+      this.sound((['step1', 'step2', 'step3'] as const)[Math.floor(this.walk / 1.4) % 3])
     }
   }
 
   step(input: Input, dt: number) {
+    // Subdivide slow frames without replaying one-shot actions or mouse deltas.
+    const count = Math.max(1, Math.ceil(dt * 90))
+    const part = { ...input, yaw: input.yaw / count, pitch: input.pitch / count }
+    for (let i = 0; i < count; i++) {
+      this.advance(part, dt / count, i === 0)
+      part.use = false
+    }
+  }
+
+  private advance(input: Input, dt: number, interact: boolean) {
     if (this.phase === 'dead' || this.phase === 'won' || this.phase === 'choice') return
     this.time += dt
     if (this.time >= this.messageEnd) this.message = ''
@@ -393,7 +458,7 @@ export class Game {
       if (this.charge >= chargeTime) this.shoot()
     }
 
-    this.collect(input.use && !this.canUse)
+    if (interact) this.collect(input.use && !this.canUse)
     if (this.canUse && input.use) {
       if (this.phase === 'record') {
         this.readRegister()
