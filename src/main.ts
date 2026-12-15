@@ -37,24 +37,50 @@ const controls = new Controls(() => screen === 'playing')
 const start = el('start') as HTMLButtonElement
 const full = el('preference').querySelector('input')!
 const title = el('dialog').querySelector('h2')!
-const canFullscreen = document.fullscreenEnabled && !!document.documentElement.requestFullscreen
-el('preference').hidden = el('fullscreen').hidden = !canFullscreen
 
-function enterFullscreen() {
-  if (canFullscreen && !document.fullscreenElement)
-    document.documentElement.requestFullscreen().catch(() => {
-      full.checked = false
-    })
+const root = document.documentElement
+const requestFull =
+  root.requestFullscreen?.bind(root) ??
+  (root as HTMLElement & { webkitRequestFullscreen?: () => void }).webkitRequestFullscreen?.bind(
+    root,
+  )
+const webkit = document as Document & {
+  webkitFullscreenElement?: Element
+  webkitExitFullscreen?: () => void
 }
-el('fullscreen').onclick = () => {
-  if (document.fullscreenElement) document.exitFullscreen()
-  else enterFullscreen()
+const expanded = () => document.fullscreenElement || webkit.webkitFullscreenElement
+el('preference').hidden = !requestFull
+let hintTimer = 0
+function hint(message: string) {
+  const hint = el('screenHint')
+  hint.textContent = message
+  hint.hidden = false
+  clearTimeout(hintTimer)
+  hintTimer = window.setTimeout(() => (hint.hidden = true), 5000)
 }
-document.onfullscreenchange = () => {
-  const expanded = !!document.fullscreenElement
-  el('fullscreen').setAttribute('aria-pressed', String(expanded))
-  el('preference').hidden = expanded || !canFullscreen
+async function toggleFullscreen() {
+  if (!requestFull) {
+    hint('For fullscreen on iPhone, use Safari → Share → Add to Home Screen, then launch the icon.')
+    return
+  }
+  try {
+    if (expanded()) {
+      if (document.exitFullscreen) await document.exitFullscreen()
+      else webkit.webkitExitFullscreen?.()
+    } else await requestFull()
+  } catch {
+    hint('Fullscreen unavailable. Open the game directly in your browser.')
+  }
 }
+el('fullscreen').onclick = toggleFullscreen
+function updateFullscreen() {
+  const active = !!expanded()
+  el('fullscreen').setAttribute('aria-pressed', String(active))
+  el('preference').hidden = active || !requestFull
+  full.checked = active
+}
+document.addEventListener('fullscreenchange', updateFullscreen)
+document.addEventListener('webkitfullscreenchange', updateFullscreen)
 function mute() {
   el('audio').setAttribute('aria-pressed', String(toggleMute()))
 }
@@ -76,7 +102,7 @@ function show(next: Screen) {
   }
   if (document.pointerLockElement) document.exitPointerLock()
   if (next === 'title') {
-    score()
+    score('causeway')
     return
   }
   const help = next === 'controls' || next === 'paused'
@@ -109,10 +135,11 @@ function show(next: Screen) {
 
 function begin() {
   if (start.disabled) return
-  if (full.checked) enterFullscreen()
+
   game = new Game(sound)
   sound('select')
   score('causeway')
+  if (full.checked && !el('preference').hidden && !expanded()) void toggleFullscreen()
   show('playing')
 }
 function pause() {
@@ -138,6 +165,7 @@ el('home').onclick = () => show('title')
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return
   if (e.code === 'KeyM') mute()
+  if (e.code === 'KeyF') void toggleFullscreen()
   if (e.code === 'KeyP' || e.code === 'Escape') {
     if (screen === 'playing') pause()
     else if ((screen === 'paused' && e.code === 'KeyP') || screen === 'controls') resume()

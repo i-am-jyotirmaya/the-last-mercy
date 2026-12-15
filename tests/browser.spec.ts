@@ -53,3 +53,22 @@ test.describe('touch', () => {
     expect(errors).toEqual([])
   })
 })
+
+test('music advances, mutes and pauses, and fullscreen toggles', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Begin descent' }).click()
+  const track = page.locator('audio')
+  await expect
+    .poll(() => track.evaluate((a) => (a as HTMLAudioElement).currentTime))
+    .toBeGreaterThan(0.15)
+  await page.keyboard.press('m')
+  await expect(track).toHaveJSProperty('muted', true)
+  await page.keyboard.press('p')
+  await expect(track).toHaveJSProperty('paused', true)
+  await page.locator('#fullscreen').click()
+  await expect(page.locator('#fullscreen')).toHaveAttribute('aria-pressed', 'false')
+  await page.locator('#fullscreen').click()
+  await expect(page.locator('#fullscreen')).toHaveAttribute('aria-pressed', 'true')
+  await page.getByText('Resume').click()
+  await expect(track).toHaveJSProperty('paused', false)
+})

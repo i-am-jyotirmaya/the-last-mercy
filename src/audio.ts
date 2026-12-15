@@ -11,11 +11,33 @@ const sprite = Object.fromEntries(
   Object.entries(cues).map(([name, cue]) => [name, cue.at as [number, number]]),
 )
 const effects = new Howl({ src: [effectsUrl], sprite })
-let current: Howl | undefined
+// Reuse one media element so chapter changes keep the original user gesture.
+const track = document.body.appendChild(new Audio())
+track.preload = 'auto'
+track.src = causeway
+track.volume = 0.78
+let suspended = false
+let blocked = false
+async function play() {
+  try {
+    await track.play()
+    blocked = false
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'NotAllowedError') blocked = true
+  }
+}
+function unlock() {
+  if (Howler.ctx?.state === 'suspended') void Howler.ctx.resume()
+  if (blocked && !suspended) void play()
+}
+document.addEventListener('pointerup', unlock)
+document.addEventListener('keydown', unlock)
+
 let muted = false
 
 export function toggleMute() {
   muted = !muted
+  track.muted = muted
   Howler.mute(muted)
   return muted
 }
@@ -26,19 +48,16 @@ export function sound(name: keyof typeof cues, pan = 0) {
   if (Howler.usingWebAudio) effects.stereo(pan * 0.75, id)
 }
 
-export function score(key?: keyof typeof music) {
-  current?.unload()
-  current = undefined
-  if (!key) return
-  current = new Howl({
-    src: [music[key]],
-    loop: key === 'causeway' || key === 'custodian',
-    volume: 0.48,
-  })
-  current.play()
+export function score(key: keyof typeof music) {
+  suspended = false
+  if (track.getAttribute('src') !== music[key]) track.src = music[key]
+  else track.currentTime = 0
+  track.loop = key === 'causeway' || key === 'custodian'
+  void play()
 }
 
 export function suspend(paused: boolean) {
-  if (paused) current?.pause()
-  else if (!current?.playing()) current?.play()
+  suspended = paused
+  if (paused) track.pause()
+  else void play()
 }

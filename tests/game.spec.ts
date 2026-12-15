@@ -49,3 +49,25 @@ test('a single run can finish both encounters and reach the altar', () => {
   expect([...reached]).toEqual(['hunt', 'seal', 'cross', 'boss', 'heart', 'won'])
   expect(game.kills).toBe(4)
 })
+
+test('a nearby crate grants damage protection once and a full-health medkit adds ward', () => {
+  const game = new Game(() => {})
+  game.player.set(-3.1, 5.6)
+  expect(game.action).toBe('Open supplies')
+  game.step({ ...idle, use: true }, 0.05)
+  expect(game.ward).toBe(30)
+  game.step({ ...idle, use: true }, 0.05)
+  expect(game.ward).toBe(65)
+  expect(game.crates).toHaveLength(1)
+  game.cells.push(game.player.clone())
+  game.step(idle, 0.05)
+  expect(game.ward).toBe(80)
+  expect(game.cells).toHaveLength(0)
+})
+
+test('approaching a vat from the side stops outside its shell', () => {
+  const game = new Game(() => {})
+  game.player.set(-2, 10.2)
+  for (let i = 0; i < 15; i++) game.step({ ...idle, right: -1 }, 0.05)
+  expect(game.player.x).toBeCloseTo(-3.56)
+})

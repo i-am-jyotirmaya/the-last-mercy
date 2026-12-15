@@ -17,9 +17,9 @@ Use Node.js 22.12+ and npm. Run `npm ci`, then `npm run dev` and open the local 
 | Pulsar | Click or Space, hold to repeat | Hold the lightning button and drag to aim |
 | Gate / altar | E when prompted | Tap the prompt |
 | Pause | P or release mouse capture | Pause button |
-| Sound | M or title speaker | Title speaker |
+| Sound | M or speaker button | Speaker button |
 
-The Pulsar finishes each charge automatically. Aim through the discharge. Walk over a medkit when injured to regain up to 35 health. The diamond shows the distance to the next interaction. Fullscreen is optional and depends on browser support.
+The Pulsar finishes each charge automatically. Aim through the discharge. Walk over a medkit to restore up to 35 health. Excess healing becomes ward, which absorbs damage first. Fallen enemies drop cells worth 15 ward. Open supply crates for 30 ward. Use E or the touch prompt to collect nearby items. The diamond shows the distance to the next interaction. Press F or tap the fullscreen icon to toggle fullscreen. On iPhones without browser fullscreen support, add the game to the Home Screen and launch it there.
 
 ### Build and verify
 
@@ -36,9 +36,9 @@ The Pulsar finishes each charge automatically. Aim through the discharge. Walk o
 | src/scene.ts | Three.js perspective camera, static mesh batches, the lifting door, sprite animation and effects. |
 | src/controls.ts | Keyboard, mouse capture, drag fallback and independent touch pointers. |
 | src/hud.ts | First-person sprite, vitals, objective marker, interaction and damage feedback. |
-| src/audio.ts | Howler music transitions, stereo effects and mute. |
+| src/audio.ts | A shared music player, Howler stereo effects and mute. |
 | src/main.ts | Loading, screen transitions and the frame loop. |
 
 The existing project art and original score supply the WebP sheets and MP3 cues in `src/assets/`. Animation indices are zero-based, left to right, top to bottom. The three enemies share the timing table in `src/clips.json`. The sound sprite in `src/sounds.json` stores offsets and durations in milliseconds, plus individual gains.
 
-This is a style test with one route and one weapon. Enemies are animated billboards in a 3D environment. The player collides with the bridge bounds, gate and enemies. Decorative props have no collision. Campaign progression and other weapons are outside this demo.
+This is a style test with one route and one weapon. Enemies are animated billboards in a 3D environment. The bridge walls, skulls, tanks, crates, and pickups use solid geometry with textures from the original art kit. The player collides with bridge bounds, gate, enemies, supply crates and floor fixtures. Ground decals and hanging banners remain flat. Campaign progression and other weapons are outside this demo.

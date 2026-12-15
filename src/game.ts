@@ -1,3 +1,4 @@
+import { fixtures } from './level'
 import { MathUtils, Vector2 } from 'three'
 import clips from './clips.json' with { type: 'json' }
 import type sounds from './sounds.json'
@@ -67,6 +68,11 @@ export class Game {
   ]
   boss = enemy('custodian', 0, 41, 5.1, 12, 0.68)
   kits = [new Vector2(-2.6, 6.5), new Vector2(2.2, 27)]
+  crates = [new Vector2(-4.45, 5.6), new Vector2(4.3, 29)]
+  cells: Vector2[] = []
+  ward = 0
+  loot = ''
+  private lootUntil = 0
   bolts: { pos: Vector2; velocity: Vector2 }[] = []
   effects: { pos: Vector2; height: number; kind: Effect; age: number }[] = []
   message = ''
@@ -111,6 +117,44 @@ export class Game {
     return (
       this.destination !== null && Math.hypot(this.player.x, this.player.y - this.destination) < 3.6
     )
+  }
+
+  private nearby(list: Vector2[], distance = 2.4) {
+    return list.find((pos) => pos.distanceTo(this.player) < distance)
+  }
+
+  get action() {
+    if (this.canUse) return this.phase === 'seal' ? 'Break seal' : 'Listen'
+    if (this.nearby(this.crates)) return 'Open supplies'
+    if (this.nearby(this.kits)) return 'Take medkit'
+    if (this.nearby(this.cells)) return 'Absorb cell'
+    return ''
+  }
+
+  private collect(use: boolean) {
+    if (this.time >= this.lootUntil) this.loot = ''
+    const crate = use && this.nearby(this.crates)
+    const kit = this.nearby(this.kits, use ? 2.4 : 1.1)
+    const cell = this.nearby(this.cells, use ? 2.4 : 1.35)
+    const pos = crate || kit || cell
+    if (!pos) return
+    const healing = pos === kit ? Math.min(35, 100 - this.health) : 0
+    const shield = Math.min(100 - this.ward, pos === crate ? 30 : pos === cell ? 15 : 35 - healing)
+    if (!healing && !shield) {
+      this.loot = 'Ward full'
+      this.lootUntil = this.time + 0.3
+      return
+    }
+    this.health += healing
+    this.ward += shield
+    const items = pos === crate ? this.crates : pos === kit ? this.kits : this.cells
+    items.splice(items.indexOf(pos), 1)
+    this.loot = [healing && '+' + healing + ' health', shield && '+' + shield + ' ward']
+      .filter(Boolean)
+      .join('  ·  ')
+    this.lootUntil = this.time + 1.6
+    this.effects.push({ pos, height: 0.85, kind: 'echo', age: 0 })
+    this.sound(healing ? 'health' : 'confirm')
   }
 
   get weaponFrame() {
@@ -179,6 +223,7 @@ export class Game {
     this.sound(foe.health ? `${foe.kind}-hurt` : `${foe.kind}-death`, this.pan(pos))
     if (!foe.health) {
       this.kills++
+      if (foe !== this.boss) this.cells.push(foe.pos.clone())
       if (foe === this.boss) {
         this.bolts = []
         this.phase = 'heart'
@@ -193,9 +238,11 @@ export class Game {
 
   private hurt(amount: number) {
     if (this.damage > 0.4) return
-    this.health = Math.max(0, this.health - amount)
+    const blocked = Math.min(this.ward, amount)
+    this.ward -= blocked
+    this.health = Math.max(0, this.health - amount + blocked)
     this.damage = 1
-    this.sound('wound')
+    this.sound(blocked === amount ? 'deflect' : 'wound')
     if (!this.health) this.phase = 'dead'
   }
 
@@ -250,6 +297,15 @@ export class Game {
       const gap = foe === this.boss ? 2.8 : 1.12
       if (away.length() < gap) this.player.copy(foe.pos).add(away.setLength(gap))
     }
+    for (const { x, z, radius } of fixtures) {
+      const offset = this.player.clone().sub(new Vector2(x, z))
+      if (offset.length() < radius + 0.32)
+        this.player.set(x, z).add(offset.setLength(radius + 0.32))
+    }
+    for (const crate of this.crates) {
+      const offset = this.player.clone().sub(crate)
+      if (offset.length() < 1.1) this.player.copy(crate).add(offset.setLength(1.1))
+    }
     const beyond = this.phase === 'boss' || this.phase === 'heart'
     const limit = this.gateLift < 0.85 ? gate - 1.25 : this.phase === 'boss' ? 37 : altar - 1
     this.player.y = clamp(this.player.y, beyond ? gate + 1 : -3, limit)
@@ -283,6 +339,7 @@ export class Game {
       if (this.charge >= chargeTime) this.shoot()
     }
 
+    this.collect(input.use && !this.canUse)
     if (this.canUse && input.use) {
       if (this.phase === 'heart') {
         this.phase = 'won'
@@ -305,14 +362,6 @@ export class Game {
       this.sound('heart')
       this.nextHeartbeat = this.time + 1.35
     }
-    this.kits = this.kits.filter((pos) => {
-      if (this.health === 100 || pos.distanceTo(this.player) > 1.05) return true
-      const healed = Math.min(35, 100 - this.health)
-      this.health += healed
-      this.sound('health')
-      this.tell('+' + healed + ' vitality', 1.2)
-      return false
-    })
     for (const foe of this.enemies) this.updateEnemy(foe, dt)
     this.bolts = this.bolts.filter((bolt) => {
       bolt.pos.addScaledVector(bolt.velocity, dt)

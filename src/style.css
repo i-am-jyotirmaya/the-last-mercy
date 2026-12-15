@@ -112,6 +112,7 @@ svg {
     url('./assets/eclipse.webp') right top/cover;
 }
 header {
+  z-index: 3;
   position: absolute;
   top: 4.3vh;
   left: var(--safe);
@@ -406,10 +407,10 @@ dd {
 }
 #weapon {
   position: absolute;
-  width: min(52vw, 85vh);
+  left: 50%;
+  top: 50%;
   aspect-ratio: 4/3;
-  bottom: -3vh;
-  right: -1.5vh;
+
   background: url('./assets/pulsar.webp') 0 0/300% 300%;
   image-rendering: pixelated;
 }
@@ -662,5 +663,55 @@ meter::-moz-meter-bar {
   }
   #vitals {
     padding-right: 1em;
+  }
+}
+#coil {
+  position: absolute;
+  left: 15%;
+  top: 21%;
+  width: 1px;
+  height: 1px;
+  box-shadow: 0 0 4vh 2vh #ff219aba;
+}
+#coil i {
+  position: absolute;
+  width: clamp(2px, 0.58vh, 6px);
+  aspect-ratio: 1;
+  background: #fff1fe;
+  box-shadow: 0 0 4px 2px #ff008e;
+}
+#ward {
+  color: #93e7ff;
+  margin-left: 0.6em;
+}
+#loot,
+#screenHint {
+  position: absolute;
+  left: 50%;
+  top: 21%;
+  transform: translateX(-50%);
+  padding: 0.4em 0.9em;
+  background: #10091bd6;
+  color: #acefff;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+}
+#screenHint {
+  z-index: 5;
+  top: 8%;
+  width: max-content;
+  max-width: 65%;
+  text-align: center;
+  color: var(--gold);
+}
+body:has(#hud:not([hidden])) header {
+  top: 4vh;
+  right: calc(var(--safe) + clamp(38px, 6.1vh, 58px) + 0.55em);
+  left: auto;
+}
+@media (max-width: 740px) {
+  body:has(#hud:not([hidden])) header {
+    top: calc(4vh + 45px);
+    right: var(--safe);
   }
 }

@@ -11,17 +11,12 @@ function text(element: Element, value: string) {
 
 export function drawHUD(game: Game) {
   const { health, flash, damage, player } = game
-  cell(el('weapon'), game.weaponFrame, 3, 3)
-  el('weapon').style.transform =
-    `translate(${Math.sin(game.time * 1.8) * 0.4 + flash * 2}vh,${Math.sin(game.time * 2) * 0.4 + game.bob * 16 + flash * 4}vh)`
+  drawPulsar(game)
   el('flash').style.opacity = String(flash + game.power * 0.33)
   el('injury').style.opacity = String(damage)
-  el('beam').style.opacity = String(Math.max(0, flash * 1.5 - 0.5))
-  const width = Math.min(innerWidth * 0.52, innerHeight * 0.85)
-  const dx = innerWidth * 0.5 + innerHeight * 0.015 - width * 0.82
-  const dy = innerHeight * 0.53 - width * 0.49
-  el('beam').style.width = Math.hypot(dx, dy) + 'px'
-  el('beam').style.transform = `rotate(${Math.atan2(dy, dx)}rad)`
+  text(el('ward'), game.ward ? '✦ ' + game.ward : '')
+  el('loot').hidden = !game.loot
+  text(el('loot'), game.loot)
   el('reticle').classList.toggle('hit', game.hit > 0)
   el('reticle').classList.toggle('target', !!game.target)
   text(el('objective'), game.objective)
@@ -38,8 +33,8 @@ export function drawHUD(game: Game) {
     4,
     2,
   )
-  el('use').hidden = !game.canUse
-  text(el('use'), (touch ? '' : '[E]  ') + (game.phase === 'seal' ? 'Break seal' : 'Listen'))
+  el('use').hidden = !game.action
+  text(el('use'), (touch ? '' : '[E]  ') + game.action)
   const marker = el('marker')
   marker.hidden = game.destination === null || game.canUse
   if (game.destination !== null) {
@@ -56,4 +51,40 @@ export function drawHUD(game: Game) {
       `${offset < -limit ? '‹ ' : ''}${distance} m${offset > limit ? ' ›' : ''}`,
     )
   }
+}
+
+// The atlas barrel runs down-right at ~31 degrees. Keep the muzzle on that
+// line from the reticle, independent of aspect ratio and recoil.
+const sparks = Array.from({ length: 14 }, () => el('coil').appendChild(document.createElement('i')))
+function drawPulsar(game: Game) {
+  const { time, flash, power, bob } = game
+  const weapon = el('weapon')
+  const index = game.weaponFrame
+  cell(weapon, index, 3, 3)
+  const size = Math.min(innerWidth * 0.6, innerHeight * 0.83)
+  const breath = Math.sin(time * 2.2) * 0.012 + Math.sin(time * 1.1) * 0.005
+  const distance = size * (0.255 + (breath + bob * 0.36) * (1 - power) + flash * 0.049)
+  const dx = distance,
+    dy = distance * 0.6
+  const muzzleX = index === 4 ? 0.197 : 0.15
+  const muzzleY = index === 4 ? 0.235 : 0.159
+  weapon.style.width = size + 'px'
+  weapon.style.transform = `translate(${dx - size * muzzleX}px,${dy - size * muzzleY}px)`
+  const beam = el('beam')
+  beam.style.opacity = String(Math.max(0, flash * 1.5 - 0.5))
+  beam.style.width = Math.hypot(dx, dy) + 'px'
+  beam.style.transform = 'rotate(' + Math.atan(0.6) + 'rad)'
+  const coil = el('coil')
+  coil.style.opacity = String(0.68 + power * 0.62 + flash)
+  sparks.forEach((spark, i) => {
+    const phase = (time * (0.48 + (i % 3) * 0.08) + i / sparks.length) % 1
+    const angle = time * 4 + phase * 10 + i * 2.4
+    const radius = 0.105 + 0.035 * power + 0.08 * flash
+    const along = 0.29 * (1 - phase)
+    const across = radius * Math.sin(angle)
+    const x = along - across * 0.52 + radius * 0.32 * Math.cos(angle)
+    const y = along * 0.6 + across * 0.86
+    spark.style.transform = `translate(${x * size}px,${y * size}px) scale(${Math.sin(phase * Math.PI) * (1 + power)})`
+    spark.style.opacity = Math.cos(angle) < 0 ? '0.15' : '1'
+  })
 }

@@ -1,3 +1,5 @@
+import { fixtures } from './level'
+import { prop, bake } from './models'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { altar, frame, gate, type Game } from './game'
@@ -43,6 +45,12 @@ export class Causeway {
   private maps: Record<string, THREE.Texture> = {}
   private door = new THREE.Group()
   private disc = softDisc()
+  private windows?: THREE.MeshBasicMaterial
+  private flames: THREE.Vector2[] = []
+  private pickups = new Map<THREE.Vector2, THREE.Mesh>()
+  private pickupModels = new Map<number, THREE.BufferGeometry>()
+  private propMaterial!: THREE.MeshBasicMaterial
+  private tanks: THREE.Vector2[] = []
   private lights: THREE.Sprite[] = []
   private sprites: THREE.Sprite[] = []
   private shadows: THREE.Mesh[] = []
@@ -113,11 +121,36 @@ export class Causeway {
       if (!batches.has(key)) batches.set(key, [])
       batches.get(key)!.push(plane)
     }
+    const stone: THREE.BufferGeometry[] = []
+    const props: THREE.BufferGeometry[] = []
+    function block(x: number, y: number, z: number, w: number, h: number, d: number, tilt = 0) {
+      const box = new THREE.BoxGeometry(w, h, d)
+      const { uv, normal } = box.attributes
+      for (let i = 0; i < uv.count; i++) {
+        const width = normal.getX(i) ? d : w
+        const height = normal.getY(i) ? d : h
+        uv.setXY(i, (uv.getX(i) * width) / 2.8, (uv.getY(i) * height) / 2.8)
+      }
+      stone.push(box.rotateX(tilt).translate(x, y, -z))
+    }
+    for (const item of fixtures) {
+      const { index, size, x, z } = item
+      const angle = index === 2 ? 0 : -Math.sign(x) * (index === 9 ? 1.16 : 0.64)
+      const base = index === 9 ? 0.14 : index === 2 ? 0.07 : 0.02
+      props.push(
+        prop(index, size)
+          .rotateY(angle)
+          .translate(x, -size * base, -z),
+      )
+      if (index === 4) this.tanks.push(new THREE.Vector2(x, z))
+    }
     panel('pavers', 0, 0, 21, 12, 54, 0, 0, 4, 18, true)
     for (const side of [-1, 1]) {
+      const ends = new Set<number>()
       const edge = side * 6
       panel('grate', side * 4.85, 0.008, 21, 1.25, 54, 0, 0, 1, 38, true)
-      panel('masonry', edge, 0.31, 21, 54, 0.62, PI / 2, 0, 36, 1)
+      block(edge, 0.31, 21, 0.55, 0.62, 54)
+      block(edge, 0.64, 21, 0.72, 0.12, 54)
       for (let z = -6; z < 48; z += 6) {
         panel('architecture', edge * 0.99, 1.3, z + 3, 6, 1.85, PI / 2, 2)
         if (
@@ -125,24 +158,27 @@ export class Causeway {
           (side > 0 && [-6, 12, 30, 42].includes(z))
         ) {
           panel('chapel', edge, 3.25, z + 3, 6, 6, PI / 2)
-          panel('masonry', edge, 7.65, z + 3, 6, 3, PI / 2, 0, 2, 1)
+          block(edge + side * 0.76, 4.5, z + 3, 1.5, 9, 6)
+          // Projecting sills, jambs and the two pitched ribs of the window surround.
+          block(edge, 1, z + 3, 0.82, 0.24, 4.5)
+          block(edge, 6.36, z + 3, 0.75, 0.36, 6)
+          for (const direction of [-1, 1]) {
+            block(edge, 2.55, z + 3 + direction * 1.58, 0.55, 3.3, 0.34)
+            block(edge, 5.06, z + 3 + direction * 0.79, 0.54, 2.56, 0.3, direction * 0.68)
+          }
           for (const end of [z, z + 6]) {
-            panel('masonry', edge + side * 1.55, 4.5, end, 3.1, 9, 0, 0, 1, 3)
-            panel('architecture', edge + side * 1.65, 5.8, end - 0.03, 3.3, 4.8, 0, 3)
+            if (ends.has(end)) continue
+            ends.add(end)
+            block(edge + side * 1.55, 4.5, end, 3.1, 9, 0.65)
+            panel('architecture', edge + side * 1.65, 5.8, end - 0.34, 3.3, 4.8, 0, 3)
           }
         }
         const large = z % 12 === 0
-        panel(
-          'architecture',
-          edge,
-          large ? 4.4 : 2.55,
-          z - 0.08,
-          large ? 4.3 : 2.7,
-          large ? 9 : 5.2,
-          0,
-          1,
-        )
-        panel('props', side * 5.15, 1.07, z + 3, 2.25, 2.25, 0, 0)
+        const height = large ? 8.8 : 5.1
+        block(edge, height / 2, z, 0.76, height, 0.78)
+        for (const y of [0.34, height * 0.74, height - 0.2]) block(edge, y, z, 1.12, 0.36, 1.12)
+        panel('architecture', edge, height / 2, z - 0.41, large ? 4.3 : 2.7, height, 0, 1)
+        props.push(prop(0, 2.25).translate(side * 5.15, -0.045, -z - 3))
         const light = new THREE.Sprite(
           new THREE.SpriteMaterial({
             map: this.disc,
@@ -151,8 +187,9 @@ export class Causeway {
             blending: THREE.AdditiveBlending,
           }),
         )
-        light.position.set(side * 5.12, 1.56, -(z + 3) + 0.1)
+        light.position.set(side * 4.91, 1.56, -(z + 3) + 0.39)
         light.scale.setScalar(2.55)
+        this.flames.push(new THREE.Vector2(side * 5.1, z + 2.9))
         this.lights.push(light)
         this.scene.add(light)
         const pool = new THREE.Mesh(
@@ -171,12 +208,13 @@ export class Causeway {
         this.scene.add(pool)
       }
       for (const z of [-5.5, gate, 47.6]) {
-        panel('masonry', side * 4.65, 3, z, 3.3, 6, 0, 0, 1, 2)
-        panel('architecture', side * 4.68, 3.45, z - 0.11, 2.6, 4.8, 0, 3)
+        block(side * 4.65, 3, z, 3.3, 6, 1.1)
+        block(side * 3.25, 3.25, z, 0.74, 6.5, 1.6)
+        panel('architecture', side * 4.68, 3.45, z - 0.57, 2.6, 4.8, 0, 3)
       }
     }
     for (const z of [-5.5, gate, 47.6]) {
-      panel('architecture', 0, 4.65, z - 0.19, 12, 9.4)
+      panel('architecture', 0, 4.65, z - 0.82, 12, 9.4)
       panel('airlock', 0, 3, z, 6.1, 6, 0, 0, 1, 1, false, z === gate ? this.door : this.scene)
     }
     panel('architecture', 0, 3, gate - 0.09, 2.4, 2.4, 0, 7, 1, 1, false, this.door)
@@ -192,21 +230,29 @@ export class Causeway {
       panel('gore', x, 0.02, z, size, size, 0, i, 1, 1, true)
     }
     for (const [x, z, i, size] of [
-      [-4.45, 5.6, 1, 1.8],
-      [-4, 4.8, 2, 1.2],
       [-2.95, 4.2, 8, 1.55],
-      [4.55, 7, 11, 2.3],
-      [-4.7, 10.2, 4, 3.5],
-      [3.7, 11, 9, 1.2],
       [-3.2, 16.6, 10, 1.6],
-      [-4.6, 25, 4, 3.4],
-      [4.3, 29, 1, 1.6],
       [-3.5, 33, 8, 2],
-      [4.7, 39, 4, 3.5],
-      [0, altar, 6, 3.2],
     ]) {
-      panel('props', x, size * 0.48, z, size, size, 0, i)
+      panel('props', x, 0.035, z, size, size, 0, i, 1, 1, true)
     }
+    props.push(prop(6, 3.2).translate(0, -0.11, -altar))
+    panel('props', 0, 2.21, altar, 3.2, 1.73, 0, 6, 1, 0.54)
+    const candles = batches.get('props')!.at(-1)!
+    const uv = candles.getAttribute('uv')
+    for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) + 0.46 / 4)
+    this.propMaterial = new THREE.MeshBasicMaterial({ map: this.maps.props, vertexColors: true })
+    this.scene.add(new THREE.Mesh(bake(props), this.propMaterial))
+    this.scene.add(
+      new THREE.Mesh(
+        bake(stone),
+        new THREE.MeshBasicMaterial({
+          map: this.maps.masonry,
+          vertexColors: true,
+          color: 0xe3c9d7,
+        }),
+      ),
+    )
     for (const [key, planes] of batches) {
       const name = key.replace('door:', '')
       const material = new THREE.MeshBasicMaterial({
@@ -215,6 +261,7 @@ export class Causeway {
         alphaTest: 0.23,
         color: grids[name] ? 0xffffff : 0xd8bfcf,
       })
+      if (name === 'chapel') this.windows = material
       const mesh = new THREE.Mesh(mergeGeometries(planes), material)
       ;(key.startsWith('door:') ? this.door : this.scene).add(mesh)
       planes.forEach((plane) => plane.dispose())
@@ -265,6 +312,25 @@ export class Causeway {
     mesh.scale.set(size, size * 0.54, 1)
   }
 
+  private pickup(
+    pos: THREE.Vector2,
+    index: number,
+    size: number,
+    height: number,
+    rotation: number,
+  ) {
+    let model = this.pickups.get(pos)
+    if (!model) {
+      if (!this.pickupModels.has(index)) this.pickupModels.set(index, bake([prop(index, size)]))
+      model = new THREE.Mesh(this.pickupModels.get(index), this.propMaterial)
+      this.pickups.set(pos, model)
+      this.scene.add(model)
+    }
+    model.position.set(pos.x, height, -pos.y)
+    model.rotation.y = rotation
+    this.shadow(pos, size)
+  }
+
   draw(game: Game) {
     const { time, yaw, pitch, player } = game
     this.camera.position.set(player.x, 1.55 + game.bob, -player.y)
@@ -273,6 +339,9 @@ export class Causeway {
     const width = Math.min(0.96, this.camera.aspect * 0.43)
     sky.repeat.set(width, 0.92)
     sky.offset.set(0.5 - width / 2 + yaw / PI, 0.125 + pitch * 0.69)
+    sky.offset.x += 0.005 * sin(time * 0.38)
+    const pulse = 0.5 + 0.5 * sin(time * 2.6)
+    if (this.windows) this.windows.color.setRGB(0.66 + 0.66 * pulse, 0.51 + 0.12 * pulse, 0.63)
     this.door.position.y = game.gateLift * 6.2
     this.lights.forEach(
       (light, i) =>
@@ -303,9 +372,26 @@ export class Causeway {
         )
       }
     }
-    for (const pos of game.kits) {
-      this.shadow(pos, 1.25)
-      this.sprite('props', 12, pos, 0.68 + 0.08 * sin(time * 3), 1.15)
+    for (const [pos, model] of this.pickups) {
+      if (!game.crates.includes(pos) && !game.cells.includes(pos) && !game.kits.includes(pos)) {
+        this.scene.remove(model)
+        this.pickups.delete(pos)
+      }
+    }
+    for (const pos of game.crates) this.pickup(pos, 1, 1.8, -0.07, 0)
+    for (const pos of game.cells)
+      this.pickup(pos, 14, 0.88, 0.25 + 0.13 * sin(time * 3 + pos.x), time * 1.7)
+    for (const pos of game.kits)
+      this.pickup(pos, 12, 1.15, 0.24 + 0.08 * sin(time * 3), 0.35 * sin(time * 2))
+    for (const pos of this.tanks) {
+      const front = pos.clone().lerp(player, 0.82 / Math.max(0.82, pos.distanceTo(player)))
+      this.sprite(
+        'effects',
+        frame(clips.effects.ash, (time + pos.y) % 1),
+        front,
+        1.65,
+        1.7,
+      ).material.color.setRGB(2, 0.12, 0.85)
     }
     for (const bolt of game.bolts)
       this.sprite('effects', frame(clips.effects.plasma, time % 0.44), bolt.pos, 1.45, 1.45)
@@ -325,6 +411,13 @@ export class Causeway {
         2.4,
         2,
       )
+    // Stagger the eight-frame effects so nearby fires never run in sync.
+    for (const pos of this.flames) {
+      if (pos.distanceToSquared(player) > 22 * 22) continue
+      const t = time + pos.y * 0.17 + pos.x + 10
+      this.sprite('effects', frame(clips.effects.cinders, t % 0.48), pos, 2.04, 1.36)
+      this.sprite('effects', frame(clips.effects.ash, t % 1), pos, 2.7, 1.95)
+    }
     for (let i = this.used; i < this.sprites.length; i++) this.sprites[i].visible = false
     for (let i = this.shadowCount; i < this.shadows.length; i++) this.shadows[i].visible = false
     this.renderer.render(this.scene, this.camera)
