@@ -166,6 +166,7 @@ function begin(saved?: Snapshot) {
   sound('select')
   score(game.phase === 'boss' ? 'custodian' : 'causeway')
   if (full.checked && !el('preference').hidden && !expanded()) void toggleFullscreen()
+  if (game.phase === 'choice') scene.draw(game)
   show(game.phase === 'choice' ? 'choice' : 'playing')
   lastSave = game.time
 }

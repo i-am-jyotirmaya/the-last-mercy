@@ -4,7 +4,11 @@
 
 Hallow went silent nineteen years ago. Now MERCY-47 hears a second heartbeat.
 
-A short, replayable first-person demo. Clear the bridge, break the seal at the gate, evade the Custodian’s pulses and listen at the altar. The story ends there for this build. Expect stylized gore, body horror and flashing light.
+[Play Part One · The Census](https://i-am-jyotirmaya.github.io/the-last-mercy/part-one/) · [Original demo](https://i-am-jyotirmaya.github.io/the-last-mercy/)
+
+Read Admissions and Burials in either order. Survive each recall, break the seal and evade the Custodian. A decision at the altar ends Part One. See the [chapter outline](CHAPTER.md) for the remaining parts. Expect stylized gore, body horror and flashing light.
+
+Pause to save immediately. Continue restores the most recent autosave. Retry after death returns to the start of the encounter. New run and Play again replace the current slot. Device saves work by default. See [Firebase setup](SAVES.md) to enable cloud saves.
 
 ### Play
 
@@ -15,7 +19,7 @@ Use Node.js 22.12+ and npm. Run `npm ci`, then `npm run dev` and open the local 
 | Move | W A S D | Left stick |
 | Look | Mouse or arrow keys | Swipe the scene |
 | Pulsar | Click or Space, hold to repeat | Hold the lightning button and drag to aim |
-| Gate / altar | E when prompted | Tap the prompt |
+| Registers / gate / altar | E when prompted | Tap the prompt |
 | Pause | P or release mouse capture | Pause button |
 | Sound | M or speaker button | Speaker button |
 
@@ -33,7 +37,9 @@ The Pulsar finishes each charge automatically. Aim through the discharge. Walk o
 | Module | Responsibility |
 | --- | --- |
 | src/game.ts | Movement, targeting, charge timing, enemy behaviour and encounter progression. Takes an input snapshot and elapsed seconds. |
-| src/scene.ts | Three.js perspective camera, static mesh batches, the lifting door, sprite animation and effects. |
+| src/census.ts, src/encounters.ts | Story entries, decisions, attack patterns and enemy steering. |
+| src/snapshot.ts, src/saves.ts, src/cloud.ts | Save validation, device storage and optional Firebase sync. |
+| src/scene.ts, src/lighting.ts | Three.js perspective camera, static mesh batches, the lifting door, sprite animation and effects. |
 | src/controls.ts | Keyboard, mouse capture, drag fallback and independent touch pointers. |
 | src/hud.ts | First-person sprite, vitals, objective marker, interaction and damage feedback. |
 | src/audio.ts | A shared music player, Howler stereo effects and mute. |
@@ -41,4 +47,4 @@ The Pulsar finishes each charge automatically. Aim through the discharge. Walk o
 
 The existing project art and original score supply the WebP sheets and MP3 cues in `src/assets/`. Animation indices are zero-based, left to right, top to bottom. The three enemies share the timing table in `src/clips.json`. The sound sprite in `src/sounds.json` stores offsets and durations in milliseconds, plus individual gains.
 
-This is a style test with one route and one weapon. Enemies are animated billboards in a 3D environment. The bridge walls, skulls, tanks, crates, and pickups use solid geometry with textures from the original art kit. The player collides with bridge bounds, gate, enemies, supply crates and floor fixtures. Ground decals and hanging banners remain flat. Campaign progression and other weapons are outside this demo.
+Part One introduces the Pulsar. Enemies are animated billboards in a 3D environment. The bridge walls, skulls, tanks, crates, and pickups use solid geometry with textures from the original art kit. The player collides with bridge bounds, gate, enemies, supply crates and floor fixtures. Ground decals and hanging banners remain flat.

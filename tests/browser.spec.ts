@@ -1,4 +1,7 @@
 import { test, expect } from '@playwright/test'
+import { Game } from '../src/game'
+import { capture } from '../src/snapshot'
+import { verdicts } from '../src/census'
 
 test('begin, pause, resume, return and restart', async ({ page }) => {
   const errors: string[] = []
@@ -73,3 +76,36 @@ test('music advances, mutes and pauses, and fullscreen toggles', async ({ page }
   await page.getByText('Resume').click()
   await expect(track).toHaveJSProperty('paused', false)
 })
+
+for (const verdict of ['keep', 'release'] as const) {
+  test('resume at the altar and save the ' + verdict + ' ending', async ({ page }) => {
+    const game = new Game(() => {})
+    game.phase = 'choice'
+    game.records = [1, 0]
+    game.gateLift = 1
+    game.player.set(0, 44)
+    const current = capture(game)
+    const key = 'the-last-mercy:census:v1'
+    await page.goto('/')
+    await page.evaluate(
+      ({ key, current }) => {
+        localStorage.setItem(
+          key,
+          JSON.stringify({ version: 1, updatedAt: Date.now(), current, checkpoint: current }),
+        )
+      },
+      { key, current },
+    )
+    await page.reload()
+    await page.getByRole('button', { name: 'Continue', exact: true }).click()
+    await expect(page.locator('#release')).toBeVisible()
+    await page.locator(verdict === 'keep' ? '#continue' : '#release').click()
+    await expect(page.locator('#story')).toHaveText(verdicts[verdict])
+    await expect(page.locator('#kicker')).toHaveText('Part One complete')
+    await page.reload()
+    await expect(page.locator('#start')).toHaveText('Play again')
+    expect(
+      await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).current.verdict, key),
+    ).toBe(verdict)
+  })
+}

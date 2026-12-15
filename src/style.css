@@ -757,3 +757,95 @@ body:has(#hud:not([hidden])) header {
   text-shadow: 0 2px 4px #000;
   text-transform: uppercase;
 }
+#hud {
+  background:
+    linear-gradient(180deg, #06031082, transparent 21%, transparent 75%, #0c031150),
+    radial-gradient(ellipse, transparent 44%, #0c000481);
+}
+#reticle::after {
+  content: '';
+  position: absolute;
+  inset: -32%;
+  background: conic-gradient(#ff84cf var(--charge, 0deg), transparent 0);
+  mask: radial-gradient(circle, transparent 60%, #000 62% 66%, transparent 68%);
+}
+#attack {
+  position: absolute;
+  top: 18%;
+  left: 50%;
+  transform: translateX(-50%);
+  letter-spacing: 0.18em;
+  color: #ffe5c1;
+  background: #5f071dda;
+  border-bottom: 1px solid #ff7661;
+  text-transform: uppercase;
+  padding: 0.25em 1em;
+}
+#boss {
+  background: linear-gradient(90deg, transparent, #150918ef 25% 75%, transparent);
+  letter-spacing: 0.09em;
+}
+#boss meter {
+  height: 0.45em;
+}
+#health meter {
+  mask: repeating-linear-gradient(to right, #000 0 9.3%, transparent 9.3% 10%);
+}
+#face {
+  border: 1px solid #c4955c8a;
+}
+#mission b {
+  font:
+    600 1.16em 'Barlow Condensed',
+    sans-serif;
+  letter-spacing: 0.04em;
+}
+#mission .label {
+  font-size: 0.77em;
+  letter-spacing: 0.19em;
+}
+#subtitles {
+  background: linear-gradient(90deg, transparent, #09040adc 9% 91%, transparent);
+  padding: 0.6em 2em;
+  bottom: 7%;
+  max-width: 53%;
+  font-size: clamp(14px, 2.45vh, 24px);
+  text-wrap: balance;
+}
+#stick,
+#fire {
+  background: radial-gradient(circle, #1d0d1b50, #100721a6);
+  border: 1px solid #fff0d796;
+  box-shadow:
+    inset 0 0 0 4px #0a041460,
+    inset 0 0 0 5px #f4c09f42;
+}
+#fire {
+  background: radial-gradient(circle, #9b144699, #27061fbd);
+  border-color: #ffadcc;
+}
+#fire:active {
+  box-shadow:
+    inset 0 0 15px #fa2a86,
+    0 0 16px #d6015b8c;
+}
+#stick span {
+  background: radial-gradient(circle at 40% 25%, #ffefdcac, #ad7a72a1);
+  box-shadow: 0 1px 6px #0d010a99;
+}
+@media (max-height: 500px) {
+  #subtitles {
+    font-size: clamp(12px, 3.5vh, 15px);
+    padding: 0.38em 1.15em;
+  }
+  #attack {
+    top: 23%;
+    font-size: 12px;
+  }
+  #health {
+    white-space: nowrap;
+  }
+  .touch #health {
+    width: clamp(74px, 16vh, 112px);
+  }
+}

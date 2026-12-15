@@ -20,6 +20,20 @@ export function drawHUD(game: Game) {
   el('reticle').classList.toggle('hit', game.hit > 0)
   el('reticle').classList.toggle('target', !!game.target)
   text(el('objective'), game.objective)
+  el('reticle').style.setProperty('--charge', game.power * 360 + 'deg')
+  const boss = game.boss
+  const warning = game.phase === 'boss' && boss.attack > 0
+  el('attack').hidden = !warning
+  if (warning)
+    text(
+      el('attack'),
+      boss.pattern === 'rupture'
+        ? 'Leave the circle'
+        : boss.pattern === 'fan'
+          ? 'Dodge the fan'
+          : 'Sidestep',
+    )
+
   text(el('subtitles'), game.message)
   el('boss').hidden = game.phase !== 'boss'
   const bossMeter = el('boss').querySelector('meter')!
@@ -81,6 +95,7 @@ function drawPulsar(game: Game) {
   const muzzleX = index === 4 ? 0.197 : 0.15
   const muzzleY = index === 4 ? 0.235 : 0.159
   weapon.style.width = size + 'px'
+  weapon.style.filter = 'brightness(' + (1 + power * 0.28 + flash * 0.45) + ')'
   weapon.style.transform = `translate(${dx - size * muzzleX}px,${dy - size * muzzleY}px)`
   const beam = el('beam')
   beam.style.opacity = String(Math.max(0, flash * 1.5 - 0.5))

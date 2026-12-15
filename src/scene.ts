@@ -1,3 +1,4 @@
+import { BridgeLighting, ashField } from './lighting'
 import { attacks } from './encounters'
 import { registers } from './census'
 import { fixtures } from './level'
@@ -41,6 +42,8 @@ function softDisc() {
 }
 
 export class Causeway {
+  private lighting = new BridgeLighting()
+  private ash = ashField()
   private danger = new THREE.Mesh(
     new THREE.RingGeometry(1.98, 2.15, 64),
     new THREE.MeshBasicMaterial({
@@ -64,15 +67,16 @@ export class Causeway {
   private tanks: THREE.Vector2[] = []
   private lights: THREE.Sprite[] = []
   private sprites: THREE.Sprite[] = []
+  private frames = new Map<string, THREE.Texture>()
   private shadows: THREE.Mesh[] = []
   private used = 0
   private shadowCount = 0
 
   constructor(canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false })
-    this.scene.fog = new THREE.FogExp2(0x650d20, 0.037)
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false })
+    this.scene.fog = new THREE.FogExp2(0x540d2b, 0.041)
     this.danger.rotateX(-PI / 2)
-    this.scene.add(this.door, this.danger)
+    this.scene.add(this.door, this.danger, this.ash.mesh)
     this.resize()
   }
 
@@ -98,6 +102,15 @@ export class Causeway {
     )
     this.scene.background = this.maps.vista
     this.buildBridge()
+    this.scene.traverse((object) => {
+      if (
+        object instanceof THREE.Mesh &&
+        object.material instanceof THREE.MeshBasicMaterial &&
+        !object.material.transparent
+      ) {
+        this.lighting.apply(object.material)
+      }
+    })
   }
 
   private buildBridge() {
@@ -293,13 +306,14 @@ export class Causeway {
       this.scene.add(sprite)
       this.sprites.push(sprite)
     }
-    if (sprite.name !== key) {
-      sprite.material.map?.dispose()
-      sprite.material.map = this.maps[key].clone()
-      sprite.material.needsUpdate = true
-      sprite.name = key
+    const id = key + index
+    let map = this.frames.get(id)
+    if (!map) {
+      map = this.maps[key].clone()
+      selectCell(map, grids[key], index)
+      this.frames.set(id, map)
     }
-    selectCell(sprite.material.map!, grids[key], index)
+    sprite.material.map = map
     sprite.material.rotation = 0
     sprite.visible = true
     sprite.position.set(pos.x, y, -pos.y)
@@ -351,7 +365,11 @@ export class Causeway {
 
   draw(game: Game) {
     const { time, yaw, pitch, player } = game
+    this.lighting.update(game)
+    this.ash.clock.value = time
     this.camera.position.set(player.x, 1.55 + game.bob, -player.y)
+    this.camera.fov = 64 + game.velocity.length() * 0.32 + game.flash * 0.75
+    this.camera.updateProjectionMatrix()
     this.camera.rotation.set(
       pitch + game.flash * 0.019,
       -yaw,
@@ -365,7 +383,7 @@ export class Causeway {
     sky.offset.x += 0.005 * sin(time * 0.38)
     const pulse = 0.5 + 0.5 * sin(time * 2.6)
     if (this.windows) this.windows.color.setRGB(0.66 + 0.66 * pulse, 0.51 + 0.12 * pulse, 0.63)
-    this.door.position.y = game.gateLift * 6.2
+    this.door.position.y = THREE.MathUtils.smootherstep(game.gateLift, 0, 1) * 6.2
     this.lights.forEach(
       (light, i) =>
         (light.material.opacity = 0.52 + 0.13 * sin(i + time * 8) + 0.07 * cos(time * 17 + i)),
