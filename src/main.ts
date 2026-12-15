@@ -1,0 +1,187 @@
+import './style.css'
+import {
+  createIcons,
+  Volume2,
+  VolumeX,
+  Maximize,
+  Minimize,
+  Pause,
+  Zap,
+  RotateCw,
+  Gamepad2,
+  Diamond,
+} from 'lucide'
+import { score, sound, suspend, toggleMute } from './audio'
+import { Controls, el, touch } from './controls'
+import { Game } from './game'
+import { drawHUD } from './hud'
+import { Causeway } from './scene'
+
+createIcons({
+  icons: { Volume2, VolumeX, Maximize, Minimize, Pause, Zap, RotateCw, Gamepad2, Diamond },
+})
+el('embers').style.zIndex = '1'
+for (let i = 0; i < 48; i++) {
+  const spark = document.createElement('i')
+  spark.style.left = Math.random() * 95 + '%'
+  spark.style.animationDuration = 6 + Math.random() * 11 + 's'
+  spark.style.animationDelay = -Math.random() * 17 + 's'
+  el('embers').append(spark)
+}
+
+type Screen = 'title' | 'controls' | 'playing' | 'paused' | 'dead' | 'won'
+let screen: Screen = 'title'
+let game: Game
+let scene: Causeway
+const controls = new Controls(() => screen === 'playing')
+const start = el('start') as HTMLButtonElement
+const full = el('preference').querySelector('input')!
+const title = el('dialog').querySelector('h2')!
+const canFullscreen = document.fullscreenEnabled && !!document.documentElement.requestFullscreen
+el('preference').hidden = el('fullscreen').hidden = !canFullscreen
+
+function enterFullscreen() {
+  if (canFullscreen && !document.fullscreenElement)
+    document.documentElement.requestFullscreen().catch(() => {
+      full.checked = false
+    })
+}
+el('fullscreen').onclick = () => {
+  if (document.fullscreenElement) document.exitFullscreen()
+  else enterFullscreen()
+}
+document.onfullscreenchange = () => {
+  const expanded = !!document.fullscreenElement
+  el('fullscreen').setAttribute('aria-pressed', String(expanded))
+  el('preference').hidden = expanded || !canFullscreen
+}
+function mute() {
+  el('audio').setAttribute('aria-pressed', String(toggleMute()))
+}
+el('audio').onclick = mute
+
+function show(next: Screen) {
+  screen = next
+  el('embers').style.zIndex = next === 'title' ? '1' : '0'
+  controls.reset()
+  const playing = next === 'playing'
+  el('hud').hidden = !playing
+  el('menu').hidden = playing
+  el('cover').hidden = next !== 'title' && next !== 'controls'
+  el('dialog').hidden = next === 'title'
+  el('cover').inert = next !== 'title'
+  if (playing) {
+    controls.lock()
+    return
+  }
+  if (document.pointerLockElement) document.exitPointerLock()
+  if (next === 'title') {
+    score()
+    return
+  }
+  const help = next === 'controls' || next === 'paused'
+  el('keys').hidden = !help || touch
+  el('touchHelp').hidden = !help || !touch
+  el('home').hidden = next === 'controls'
+  el('kicker').textContent = next === 'won' ? 'End of demo' : 'The Causeway'
+  title.textContent = {
+    controls: 'Controls',
+    paused: 'Paused',
+    dead: 'Signal lost',
+    won: 'A second heartbeat',
+  }[next]
+  el('story').textContent =
+    next === 'won'
+      ? 'The altar plays a recording in your voice.\n“If Forty-Seven made it this far, wake Forty-Eight.”'
+      : next === 'dead'
+        ? 'The gate closes. Another vessel opens its eyes.'
+        : ''
+  el('continue').textContent =
+    next === 'controls'
+      ? 'Back'
+      : next === 'paused'
+        ? 'Resume'
+        : next === 'won'
+          ? 'Play again'
+          : 'Retry'
+  if (!help) score(next === 'won' ? 'mercy' : 'lost')
+}
+
+function begin() {
+  if (start.disabled) return
+  if (full.checked) enterFullscreen()
+  game = new Game(sound)
+  sound('select')
+  score('causeway')
+  show('playing')
+}
+function pause() {
+  if (screen !== 'playing') return
+  suspend(true)
+  sound('pause')
+  show('paused')
+}
+function resume() {
+  if (screen === 'paused') {
+    suspend(false)
+    sound('resume')
+    show('playing')
+  } else if (screen === 'controls') show('title')
+  else begin()
+}
+
+start.onclick = begin
+el('help').onclick = () => show('controls')
+el('pause').onclick = pause
+el('continue').onclick = resume
+el('home').onclick = () => show('title')
+window.addEventListener('keydown', (e) => {
+  if (e.repeat) return
+  if (e.code === 'KeyM') mute()
+  if (e.code === 'KeyP' || e.code === 'Escape') {
+    if (screen === 'playing') pause()
+    else if ((screen === 'paused' && e.code === 'KeyP') || screen === 'controls') resume()
+  }
+})
+window.addEventListener('blur', pause)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pause()
+})
+document.addEventListener('pointerlockchange', () => {
+  if (!document.pointerLockElement) pause()
+})
+window.addEventListener('resize', () => {
+  scene?.resize()
+  if (innerHeight > innerWidth) pause()
+})
+
+let last = 0
+function animate(now: number) {
+  const dt = Math.min(0.1, (now - last) / 1000)
+  last = now
+  if (screen === 'playing') {
+    const previous = game.phase
+    game.step(controls.read(dt), dt)
+    if (game.phase === 'boss' && previous !== 'boss') score('custodian')
+    scene.draw(game)
+    drawHUD(game)
+    if (game.phase === 'won' || game.phase === 'dead') show(game.phase)
+  }
+  requestAnimationFrame(animate)
+}
+
+async function load() {
+  try {
+    scene = new Causeway(el('world') as HTMLCanvasElement)
+    await scene.load()
+    start.textContent = 'Begin descent'
+    start.disabled = false
+    requestAnimationFrame(animate)
+  } catch (error) {
+    console.error(error)
+    start.textContent = 'Load failed'
+    el('preference').hidden = false
+    el('preference').textContent = 'Reload in a browser with WebGL 2 enabled.'
+  }
+}
+void load()

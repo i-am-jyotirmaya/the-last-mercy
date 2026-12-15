@@ -1,0 +1,226 @@
+{
+  "tick": {
+    "at": [
+      0,
+      210
+    ],
+    "volume": 0.16
+  },
+  "select": {
+    "at": [
+      310,
+      300
+    ],
+    "volume": 0.34
+  },
+  "pause": {
+    "at": [
+      710,
+      390
+    ],
+    "volume": 0.34
+  },
+  "resume": {
+    "at": [
+      1200,
+      390
+    ],
+    "volume": 0.34
+  },
+  "health": {
+    "at": [
+      1690,
+      390
+    ],
+    "volume": 0.34
+  },
+  "step1": {
+    "at": [
+      2180,
+      320
+    ],
+    "volume": 0.31
+  },
+  "step2": {
+    "at": [
+      2600,
+      320
+    ],
+    "volume": 0.31
+  },
+  "step3": {
+    "at": [
+      3020,
+      320
+    ],
+    "volume": 0.31
+  },
+  "heart": {
+    "at": [
+      3440,
+      1900
+    ],
+    "volume": 0.49
+  },
+  "wound": {
+    "at": [
+      5440,
+      620
+    ],
+    "volume": 0.51
+  },
+  "deflect": {
+    "at": [
+      6160,
+      620
+    ],
+    "volume": 0.43
+  },
+  "splatter": {
+    "at": [
+      6880,
+      620
+    ],
+    "volume": 0.32
+  },
+  "stone": {
+    "at": [
+      7600,
+      620
+    ],
+    "volume": 0.28
+  },
+  "confirm": {
+    "at": [
+      8320,
+      620
+    ],
+    "volume": 0.24
+  },
+  "pulsar-charge": {
+    "at": [
+      9040,
+      375
+    ],
+    "volume": 0.32
+  },
+  "pulsar-fire": {
+    "at": [
+      9515,
+      720
+    ],
+    "volume": 0.68
+  },
+  "pulsar-vent": {
+    "at": [
+      10335,
+      345
+    ],
+    "volume": 0.2
+  },
+  "unfinished-alert": {
+    "at": [
+      10780,
+      1420
+    ],
+    "volume": 0.33
+  },
+  "unfinished-attack": {
+    "at": [
+      12300,
+      480
+    ],
+    "volume": 0.49
+  },
+  "unfinished-hurt": {
+    "at": [
+      12880,
+      320
+    ],
+    "volume": 0.36
+  },
+  "unfinished-death": {
+    "at": [
+      13300,
+      1260
+    ],
+    "volume": 0.5
+  },
+  "penitent-alert": {
+    "at": [
+      14660,
+      1420
+    ],
+    "volume": 0.33
+  },
+  "penitent-attack": {
+    "at": [
+      16180,
+      480
+    ],
+    "volume": 0.49
+  },
+  "penitent-hurt": {
+    "at": [
+      16760,
+      320
+    ],
+    "volume": 0.36
+  },
+  "penitent-death": {
+    "at": [
+      17180,
+      1260
+    ],
+    "volume": 0.5
+  },
+  "custodian-alert": {
+    "at": [
+      18540,
+      1420
+    ],
+    "volume": 0.33
+  },
+  "custodian-attack": {
+    "at": [
+      20060,
+      480
+    ],
+    "volume": 0.49
+  },
+  "custodian-hurt": {
+    "at": [
+      20640,
+      320
+    ],
+    "volume": 0.36
+  },
+  "custodian-death": {
+    "at": [
+      21060,
+      1260
+    ],
+    "volume": 0.5
+  },
+  "murmur": {
+    "at": [
+      22420,
+      6000
+    ],
+    "volume": 0.13
+  },
+  "gate": {
+    "at": [
+      28520,
+      2150
+    ],
+    "volume": 0.36
+  },
+  "portal": {
+    "at": [
+      30770,
+      2400
+    ],
+    "volume": 0.24
+  }
+}

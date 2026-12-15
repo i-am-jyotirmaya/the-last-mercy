@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
+    />
+    <meta name="theme-color" content="#10050b" />
+    <title>The Last Mercy · The Causeway</title>
+  </head>
+  <body>
+    <main>
+      <canvas id="world" aria-label="The Causeway"></canvas>
+      <div id="hud" hidden>
+        <div id="weapon"></div>
+        <div id="flash"></div>
+        <div id="beam"></div>
+        <div id="injury"></div>
+        <div id="reticle"><i></i></div>
+        <div id="mission">
+          <span class="label">I &nbsp; / &nbsp; The Causeway</span><b id="objective"></b>
+        </div>
+        <div id="boss" hidden><span>The Custodian</span><meter min="0"></meter></div>
+        <div id="marker" hidden><i data-lucide="diamond"></i><span></span></div>
+        <div id="vitals">
+          <div id="face"></div>
+          <div id="health"><strong>100</strong><meter min="0" max="100"></meter></div>
+        </div>
+        <div id="subtitles" aria-live="polite"></div>
+        <div id="stick"><span></span></div>
+        <button id="fire" aria-label="Charge Pulsar"><i data-lucide="zap"></i></button>
+        <button id="use" hidden></button>
+        <button class="icon" id="pause" aria-label="Pause"><i data-lucide="pause"></i></button>
+      </div>
+      <div id="embers"></div>
+      <section id="menu">
+        <div id="cover">
+          <header>
+            <button class="icon" aria-label="Toggle sound" id="audio">
+              <i data-lucide="volume-2"></i><i data-lucide="volume-x"></i>
+            </button>
+            <button class="icon" id="fullscreen" aria-label="Toggle fullscreen">
+              <i data-lucide="maximize"></i><i data-lucide="minimize"></i>
+            </button>
+          </header>
+          <div id="title">
+            <h1><span class="ornament">The</span><span>Last</span> <span>Mercy</span></h1>
+            <div class="chapter"><i></i> I &nbsp;·&nbsp; The Causeway <i></i></div>
+            <button class="primary" id="start" disabled>Loading…</button>
+            <button class="quiet" id="help"><i data-lucide="gamepad-2"></i>Controls</button>
+          </div>
+          <label id="preference"><input type="checkbox" checked /> Enter fullscreen on start</label>
+        </div>
+
+        <div id="dialog" hidden>
+          <div class="label ornament" id="kicker"></div>
+          <h2></h2>
+          <p id="story"></p>
+          <dl id="keys" hidden>
+            <dt>Move</dt>
+            <dd>W A S D</dd>
+            <dt>Look</dt>
+            <dd>Mouse / Arrows</dd>
+            <dt>Charge &amp; fire</dt>
+            <dd>Hold click / Space</dd>
+            <dt>Interact</dt>
+            <dd>E</dd>
+            <dt>Pause &nbsp; / &nbsp; Mute</dt>
+            <dd>P &nbsp; / &nbsp; M</dd>
+          </dl>
+          <dl id="touchHelp" hidden>
+            <dt>Move</dt>
+            <dd>Left stick</dd>
+            <dt>Look</dt>
+            <dd>Swipe right half</dd>
+            <dt>Charge &amp; fire</dt>
+            <dd>Hold &amp; drag lightning</dd>
+            <dt>Interact</dt>
+            <dd>Tap prompt</dd>
+          </dl>
+          <button id="continue" class="primary"></button>
+          <button id="home" class="quiet">Return to title</button>
+        </div>
+      </section>
+      <div id="rotate"><i data-lucide="rotate-cw"></i>Rotate to landscape</div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
