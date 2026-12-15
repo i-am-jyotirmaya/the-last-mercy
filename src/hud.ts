@@ -39,13 +39,13 @@ export function drawHUD(game: Game) {
   marker.hidden = game.destination === null || game.canUse
   if (game.destination !== null) {
     const dz = game.destination - player.y
-    const angle = Math.atan2(-player.x, dz) - game.yaw
+    const angle = Math.atan2(game.destinationX - player.x, dz) - game.yaw
     const direction = Math.atan2(Math.sin(angle), Math.cos(angle))
     const offset =
       Math.tan(Math.min(Math.abs(direction), 1.48)) * Math.sign(direction) * innerHeight * 0.8
     const limit = innerWidth * 0.42
     marker.style.left = innerWidth * 0.5 + Math.min(limit, Math.max(-limit, offset)) + 'px'
-    const distance = Math.ceil(Math.hypot(player.x, dz))
+    const distance = Math.ceil(Math.hypot(player.x - game.destinationX, dz))
     text(
       marker.querySelector('span')!,
       `${offset < -limit ? '‹ ' : ''}${distance} m${offset > limit ? ' ›' : ''}`,

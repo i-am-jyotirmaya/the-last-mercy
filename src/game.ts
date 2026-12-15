@@ -1,10 +1,12 @@
+import { registers, type Verdict } from './census'
 import { fixtures } from './level'
 import { MathUtils, Vector2 } from 'three'
 import clips from './clips.json' with { type: 'json' }
 import type sounds from './sounds.json'
 
 type Creature = 'unfinished' | 'penitent' | 'custodian'
-type Phase = 'hunt' | 'seal' | 'cross' | 'boss' | 'heart' | 'won' | 'dead'
+export type Phase =
+  'record' | 'defend' | 'choice' | 'hunt' | 'seal' | 'cross' | 'boss' | 'heart' | 'won' | 'dead'
 type Sound = keyof typeof sounds
 type Effect = keyof typeof clips.effects
 export type Input = {
@@ -53,6 +55,20 @@ export function frame(clip: { frames: number[]; ms: number; loop: boolean }, ela
 // World coordinates are metres along (x, distance down the bridge). The view maps distance to -Z.
 export class Game {
   phase: Phase = 'hunt'
+  records: number[] = []
+  verdict?: Verdict
+  get register() {
+    const remaining = registers.filter((_, i) => !this.records.includes(i))
+    return remaining.sort(
+      (a, b) => a.pos.distanceToSquared(this.player) - b.pos.distanceToSquared(this.player),
+    )[0]
+  }
+  decide(choice: Verdict) {
+    if (this.phase !== 'choice') return
+    this.verdict = choice
+    this.phase = 'won'
+    this.sound('portal')
+  }
   time = 0
   player = new Vector2()
   yaw = 0
@@ -87,13 +103,17 @@ export class Game {
   kills = 0
 
   constructor(private sound: (key: Sound, pan?: number) => void) {
-    this.tell('Hallow went silent nineteen years ago. Now it has a pulse.', 4)
+    this.tell('Hallow has counted its dead for nineteen years. Tonight, one is missing.', 5)
   }
 
   get objective() {
     switch (this.phase) {
       case 'hunt':
         return 'Clear the causeway'
+      case 'record':
+        return 'Read ' + this.register.name + ' · ' + this.records.length + '/2'
+      case 'defend':
+        return 'Survive the recall'
       case 'seal':
         return 'Break the gate seal'
       case 'cross':
@@ -108,12 +128,17 @@ export class Game {
   }
 
   get destination() {
+    if (this.phase === 'record') return this.register.pos.y
     if (this.phase === 'seal') return gate
     if (this.phase === 'heart') return altar
     return null
   }
 
+  get destinationX() {
+    return this.phase === 'record' ? this.register.pos.x : 0
+  }
   get canUse() {
+    if (this.phase === 'record') return this.register.pos.distanceTo(this.player) < 2.7
     return (
       this.destination !== null && Math.hypot(this.player.x, this.player.y - this.destination) < 3.6
     )
@@ -124,6 +149,7 @@ export class Game {
   }
 
   get action() {
+    if (this.canUse && this.phase === 'record') return 'Read ' + this.register.name
     if (this.canUse) return this.phase === 'seal' ? 'Break seal' : 'Listen'
     if (this.nearby(this.crates)) return 'Open supplies'
     if (this.nearby(this.kits)) return 'Take medkit'
@@ -229,11 +255,39 @@ export class Game {
         this.phase = 'heart'
         this.tell('The machine stopped. The second heartbeat didn’t.', 4)
       } else if (this.enemies.every((e) => !e.health)) {
-        this.phase = 'seal'
+        this.bolts = []
+        this.phase = this.records.length === 2 ? 'seal' : 'record'
         this.sound('confirm')
-        this.tell('The gate knows your name, MERCY-47.')
+        this.tell(
+          this.phase === 'seal'
+            ? 'The two entries fit together. The seal yields.'
+            : this.records.length
+              ? 'One entry is missing. Find the other register.'
+              : 'Two registers are still lit. Find out who they counted.',
+          4,
+        )
       }
     }
+  }
+
+  private readRegister() {
+    const register = this.register
+    const side = Math.sign(register.pos.x)
+    this.records.push(registers.indexOf(register))
+    this.phase = 'defend'
+    this.tell(register.entry, 6)
+    this.sound('murmur')
+    // Enemies appear on the far side of the bridge with a brief grace period.
+    const reinforcements = [
+      enemy('unfinished', -side * 2.7, 9, 2.65, 2, 1.65),
+      enemy('penitent', -side * 2.75, 18, 2.85, 3, 1),
+    ]
+    if (this.records.length === 2) reinforcements.push(enemy('unfinished', 0, 3, 2.65, 3, 1.9))
+    for (const foe of reinforcements) {
+      foe.age = -2.5
+      this.effects.push({ kind: 'portal', pos: foe.pos.clone(), height: 1.35, age: 0 })
+    }
+    this.enemies.push(...reinforcements)
   }
 
   private hurt(amount: number) {
@@ -302,7 +356,7 @@ export class Game {
       if (offset.length() < radius + 0.32)
         this.player.set(x, z).add(offset.setLength(radius + 0.32))
     }
-    for (const crate of this.crates) {
+    for (const crate of [...this.crates, ...registers.map((r) => r.pos)]) {
       const offset = this.player.clone().sub(crate)
       if (offset.length() < 1.1) this.player.copy(crate).add(offset.setLength(1.1))
     }
@@ -321,7 +375,7 @@ export class Game {
   }
 
   step(input: Input, dt: number) {
-    if (this.phase === 'dead' || this.phase === 'won') return
+    if (this.phase === 'dead' || this.phase === 'won' || this.phase === 'choice') return
     this.time += dt
     if (this.time >= this.messageEnd) this.message = ''
     this.move(input, dt)
@@ -341,14 +395,18 @@ export class Game {
 
     this.collect(input.use && !this.canUse)
     if (this.canUse && input.use) {
+      if (this.phase === 'record') {
+        this.readRegister()
+        return
+      }
       if (this.phase === 'heart') {
-        this.phase = 'won'
-        this.sound('portal')
+        this.phase = 'choice'
+        this.sound('murmur')
         return
       }
       this.phase = 'cross'
       this.sound('gate')
-      this.tell('“Forty-seven. Come closer.”')
+      this.tell('“Forty-seven. You signed her out. Now sign her back in.”', 4)
     }
     if (this.phase === 'cross') {
       this.gateLift = Math.min(1, this.gateLift + dt * 0.72)

@@ -1,3 +1,4 @@
+import { verdicts, type Verdict } from './census'
 import './style.css'
 import {
   createIcons,
@@ -29,7 +30,7 @@ for (let i = 0; i < 48; i++) {
   el('embers').append(spark)
 }
 
-type Screen = 'title' | 'controls' | 'playing' | 'paused' | 'dead' | 'won'
+type Screen = 'choice' | 'title' | 'controls' | 'playing' | 'paused' | 'dead' | 'won'
 let screen: Screen = 'title'
 let game: Game
 let scene: Causeway
@@ -108,29 +109,36 @@ function show(next: Screen) {
   const help = next === 'controls' || next === 'paused'
   el('keys').hidden = !help || touch
   el('touchHelp').hidden = !help || !touch
-  el('home').hidden = next === 'controls'
-  el('kicker').textContent = next === 'won' ? 'End of demo' : 'The Causeway'
+  el('release').hidden = next !== 'choice'
+  el('home').hidden = next === 'controls' || next === 'choice'
+  el('kicker').textContent = next === 'won' ? 'Part One complete' : 'The Causeway   /   Part One'
   title.textContent = {
+    choice: 'One pulse remains',
     controls: 'Controls',
     paused: 'Paused',
     dead: 'Signal lost',
     won: 'A second heartbeat',
   }[next]
   el('story').textContent =
-    next === 'won'
-      ? 'The altar plays a recording in your voice.\n“If Forty-Seven made it this far, wake Forty-Eight.”'
-      : next === 'dead'
-        ? 'The gate closes. Another vessel opens its eyes.'
-        : ''
+    next === 'choice'
+      ? 'A second heart beats under your ribs. It belongs to Iria.\nThe altar has room for one living name.'
+      : next === 'won'
+        ? verdicts[game.verdict!]
+        : next === 'dead'
+          ? 'The gate closes. Another vessel opens its eyes.'
+          : ''
   el('continue').textContent =
-    next === 'controls'
-      ? 'Back'
-      : next === 'paused'
-        ? 'Resume'
-        : next === 'won'
-          ? 'Play again'
-          : 'Retry'
-  if (!help) score(next === 'won' ? 'mercy' : 'lost')
+    next === 'choice'
+      ? 'Keep the pulse'
+      : next === 'controls'
+        ? 'Back'
+        : next === 'paused'
+          ? 'Resume'
+          : next === 'won'
+            ? 'Play again'
+            : 'Retry'
+  if (next === 'choice') suspend(true)
+  else if (!help) score(next === 'won' ? 'mercy' : 'lost')
 }
 
 function begin() {
@@ -148,7 +156,16 @@ function pause() {
   sound('pause')
   show('paused')
 }
+function finish(verdict: Verdict) {
+  game.decide(verdict)
+  show('won')
+}
+el('release').onclick = () => finish('release')
 function resume() {
+  if (screen === 'choice') {
+    finish('keep')
+    return
+  }
   if (screen === 'paused') {
     suspend(false)
     sound('resume')
@@ -193,7 +210,7 @@ function animate(now: number) {
     if (game.phase === 'boss' && previous !== 'boss') score('custodian')
     scene.draw(game)
     drawHUD(game)
-    if (game.phase === 'won' || game.phase === 'dead') show(game.phase)
+    if (game.phase === 'choice' || game.phase === 'won' || game.phase === 'dead') show(game.phase)
   }
   requestAnimationFrame(animate)
 }

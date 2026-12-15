@@ -715,3 +715,15 @@ body:has(#hud:not([hidden])) header {
     right: var(--safe);
   }
 }
+#subtitles {
+  white-space: pre-line;
+  line-height: 1.28;
+}
+#story {
+  max-width: 85vw;
+}
+@media (max-height: 500px) {
+  #subtitles {
+    font-size: 13px;
+  }
+}

@@ -1,3 +1,4 @@
+import { registers } from './census'
 import { fixtures } from './level'
 import { prop, bake } from './models'
 import * as THREE from 'three'
@@ -132,6 +133,11 @@ export class Causeway {
         uv.setXY(i, (uv.getX(i) * width) / 2.8, (uv.getY(i) * height) / 2.8)
       }
       stone.push(box.rotateX(tilt).translate(x, y, -z))
+    }
+    for (const { pos } of registers) {
+      block(pos.x, 0.52, pos.y, 0.98, 1.04, 0.85)
+      block(pos.x, 1.04, pos.y, 1.35, 0.14, 1.04)
+      panel('props', pos.x, 1.75, pos.y, 1.6, 1.6, 0, 7)
     }
     for (const item of fixtures) {
       const { index, size, x, z } = item
@@ -348,6 +354,10 @@ export class Causeway {
         (light.material.opacity = 0.52 + 0.13 * sin(i + time * 8) + 0.07 * cos(time * 17 + i)),
     )
     this.shadowCount = this.used = 0
+    for (const [i, { pos }] of registers.entries()) {
+      if (!game.records.includes(i))
+        this.sprite('effects', frame(clips.effects.portal, time), pos, 2.8, 0.83 + 0.08 * pulse)
+    }
     for (const foe of game.enemies) {
       const { health, death, hurt, attack, age, pos, size, kind } = foe
       const actor = clips.unfinished

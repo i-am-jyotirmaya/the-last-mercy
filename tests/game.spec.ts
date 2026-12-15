@@ -38,16 +38,31 @@ test('a single run can finish both encounters and reach the altar', () => {
   for (let i = 0; i < 1000; i++) {
     reached.add(game.phase)
     if (game.phase === 'won' || game.phase === 'dead') break
+    if (game.phase === 'choice') {
+      game.decide('release')
+      continue
+    }
     const foe = game.enemies.find((e) => e.health > 0)
-    const dx = (foe?.pos.x ?? 0) - game.player.x
+    const dx = (foe?.pos.x ?? game.destinationX) - game.player.x
     const dz = (foe?.pos.y ?? game.destination ?? 30) - game.player.y
     const yaw = Math.atan2(dx, dz) - game.yaw
     const dodge = game.bolts.some((b) => b.pos.distanceTo(game.player) < 5)
     const right = dodge ? (game.player.x > 0 ? -1 : 1) : 0
     game.step({ ...idle, fire: !!foe, yaw, right, forward: foe ? 0 : 1, use: game.canUse }, 0.05)
   }
-  expect([...reached]).toEqual(['hunt', 'seal', 'cross', 'boss', 'heart', 'won'])
-  expect(game.kills).toBe(4)
+  expect([...reached]).toEqual([
+    'hunt',
+    'record',
+    'defend',
+    'seal',
+    'cross',
+    'boss',
+    'heart',
+    'choice',
+    'won',
+  ])
+  expect(game.kills).toBe(9)
+  expect(game.verdict).toBe('release')
 })
 
 test('a nearby crate grants damage protection once and a full-health medkit adds ward', () => {
