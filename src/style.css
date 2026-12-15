@@ -741,3 +741,19 @@ body:has(#hud:not([hidden])) header {
 #threatRight {
   right: var(--safe);
 }
+.links {
+  display: flex;
+  gap: 1.2em;
+  align-items: center;
+}
+#saveStatus {
+  position: absolute;
+  z-index: 2;
+  bottom: max(4.2vh, env(safe-area-inset-bottom));
+  right: var(--safe);
+  color: #edd9bc;
+  font-size: clamp(11px, 1.9vh, 19px);
+  letter-spacing: 0.1em;
+  text-shadow: 0 2px 4px #000;
+  text-transform: uppercase;
+}
