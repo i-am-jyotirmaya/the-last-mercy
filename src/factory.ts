@@ -1,3 +1,4 @@
+import { fixtures } from './level'
 import * as T from 'three'
 import { bake, prop } from './models'
 import { registers } from './census'
@@ -178,6 +179,7 @@ export class Factory {
           const f = fan.clone()
           f.position.set(side * 5.4, 3, -mid)
           f.rotation.y = PI / 2
+          f.userData.moving = true
           scene.add(f)
           this.rotors.push(f)
           for (let j = -4; j <= 4; j++)
@@ -195,6 +197,7 @@ export class Factory {
     const trolley = carrier(maps)
     for (let j = 0; j < 7; j++) {
       const hook = trolley.clone()
+      hook.userData.moving = true
       scene.add(hook)
       this.hooks.push(hook)
     }
@@ -268,6 +271,12 @@ export class Factory {
         )
       }
     }
+    // Steel footings remain after a glass vessel ruptures.
+    for (const { x, z, index, size } of fixtures)
+      if (index === 4) {
+        p.pipe('abattoir', x, 0.085, z, 0.23 * size, 0.17)
+        p.pipe(brass, x, 0.18, z, 0.21 * size, 0.055)
+      }
     scene.add(p.build(maps))
   }
 

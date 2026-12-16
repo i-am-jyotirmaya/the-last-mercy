@@ -1,6 +1,6 @@
 import { attacks, angles, steer, nextAttack, type Attack } from './encounters'
 import { registers, type Verdict } from './census'
-import { fixtures } from './level'
+import { fixtures, scarLimit, type Scar, type SurfaceHit } from './level'
 import { MathUtils, Vector2 } from 'three'
 import clips from './clips.json' with { type: 'json' }
 import type sounds from './sounds.json'
@@ -109,6 +109,10 @@ export class Game {
   flash = 0
   damage = 0
   hit = 0
+  broken: number[] = []
+  scars: Scar[] = []
+  bursts: Scar[] = []
+  trace?: (game: Game) => SurfaceHit | undefined
   kills = 0
 
   constructor(private sound: (key: Sound, pan?: number) => void) {
@@ -238,12 +242,61 @@ export class Game {
     return nearest
   }
 
+  private stain(pos: Vector2, cell: number, size: number) {
+    this.scars.push({ point: [pos.x, 0.013, -pos.y], normal: [0, 1, 0], cell, size, at: this.time })
+    if (this.scars.length > scarLimit) this.scars.shift()
+  }
+  private burst(pos: Vector2, height: number, cell: number, size: number, normal = [0, 0, 0]) {
+    this.bursts.push({ point: [pos.x, height, -pos.y], normal, cell, size, at: this.time })
+    if (this.bursts.length > 5) this.bursts.shift()
+  }
+  private impact(hit: SurfaceHit) {
+    const { fixture, crate, point, normal, doorLift } = hit
+    const pos = new Vector2(point[0], -point[2])
+    if (fixture !== undefined || crate !== undefined) {
+      const item = fixture === undefined ? undefined : fixtures[fixture]
+      const vat = item?.index === 4
+      const organic = vat || item?.index === 9 || item?.index === 11
+      if (item && fixture !== undefined) {
+        this.broken.push(fixture)
+        pos.set(item.x, item.z)
+      }
+      if (crate !== undefined) {
+        pos.copy(this.crates.splice(crate, 1)[0])
+        this.cells.push(pos.clone(), pos.clone().add(new Vector2(0.3, 0.18)))
+      }
+      this.sound(organic ? 'splatter' : 'stone', this.pan(pos))
+      this.sound(vat ? 'portal' : 'deflect', this.pan(pos))
+      this.stain(pos, vat ? 8 : organic ? 5 : 6, 2.15)
+      this.burst(pos, point[1], organic ? 3 : 6, 2)
+      this.effects.push({ pos, height: point[1], age: 0, kind: organic ? 'blood' : 'cinders' })
+      if (vat) {
+        this.cells.push(pos.clone())
+        this.effects.push({ pos, height: 1.8, age: 0, kind: 'plasma' })
+      }
+      return
+    }
+    this.sound('stone', this.pan(pos))
+    this.burst(pos, point[1], 6, 0.6, normal)
+    this.effects.push({ pos, height: point[1], age: 0, kind: 'cinders' })
+    this.scars.push({ point, normal, doorLift, cell: 6, size: 0.94, at: this.time })
+    if (this.scars.length > scarLimit) this.scars.shift()
+  }
+
   private shoot() {
     this.sound('pulsar-fire')
     this.flash = 1
     this.charge = 0
     this.cooldown = recovery
     const foe = this.target
+    const hit = this.trace?.(this)
+    if (
+      hit &&
+      (!foe || hit.distance * Math.cos(this.pitch) < foe.pos.distanceTo(this.player) - 0.18)
+    ) {
+      this.impact(hit)
+      return
+    }
     if (!foe) {
       this.sound('stone')
       return
@@ -258,6 +311,25 @@ export class Game {
       height: foe.size * 0.52,
       age: 0,
     })
+    this.burst(pos, foe.size * 0.52, 3, foe.health ? 0.74 : 1.6)
+    this.stain(foe.pos, foe.health ? 3 : 5, foe.health ? 1.2 : 2.65)
+    if (
+      hit &&
+      hit.distance - foe.pos.distanceTo(this.player) < 3 &&
+      hit.fixture === undefined &&
+      hit.crate === undefined &&
+      hit.normal[1] === 0
+    ) {
+      this.scars.push({
+        point: hit.point,
+        normal: hit.normal,
+        doorLift: hit.doorLift,
+        cell: 0,
+        size: 1.6,
+        at: this.time,
+      })
+      if (this.scars.length > scarLimit) this.scars.shift()
+    }
     this.sound(foe.health ? `${foe.kind}-hurt` : `${foe.kind}-death`, this.pan(pos))
     if (!foe.health) {
       this.kills++
@@ -384,7 +456,8 @@ export class Game {
   }
 
   private resolveProps(pos: Vector2) {
-    for (const { x, z, radius } of fixtures) {
+    for (const [id, { x, z, radius }] of fixtures.entries()) {
+      if (this.broken.includes(id)) continue
       const offset = pos.clone().sub(new Vector2(x, z))
       if (offset.length() < radius + 0.32) pos.set(x, z).add(offset.setLength(radius + 0.32))
     }
@@ -447,6 +520,7 @@ export class Game {
     this.flash = Math.max(0, this.flash - dt * 6)
     this.hit = Math.max(0, this.hit - dt * 4)
     this.damage = Math.max(0, this.damage - dt * 1.8)
+    if (this.bursts.length) this.bursts = this.bursts.filter((b) => this.time - b.at < 1.2)
     this.effects = this.effects.filter((e) => (e.age += dt) < 0.47)
     if (this.cooldown > 0) {
       if (this.cooldown > recovery - fireTime && this.cooldown - dt <= recovery - fireTime)

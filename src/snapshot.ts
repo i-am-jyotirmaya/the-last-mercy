@@ -1,3 +1,4 @@
+import { fixtures, scarLimit } from './level'
 import { z } from 'zod'
 import { Vector2 } from 'three'
 import { Game } from './game'
@@ -49,6 +50,20 @@ const snapshot = z
     message: z.string().max(500),
     messageEnd: n,
     enemies: z.array(actor).min(1).max(9),
+    broken: z.array(n.int().min(0).lt(fixtures.length)).max(fixtures.length).default([]),
+    scars: z
+      .array(
+        z.object({
+          point: z.array(n).length(3),
+          normal: z.array(n).length(3),
+          doorLift: n.optional(),
+          cell: z.union([z.literal(0), z.literal(3), z.literal(5), z.literal(6), z.literal(8)]),
+          size: n.positive().max(4),
+          at: n.nonnegative(),
+        }),
+      )
+      .max(scarLimit)
+      .default([]),
     kits: positions,
     crates: positions,
     cells: positions,

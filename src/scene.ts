@@ -1,3 +1,4 @@
+import { Impacts, trace } from './impacts'
 import { Factory } from './factory'
 import { BridgeLighting, ashField } from './lighting'
 import { attacks } from './encounters'
@@ -67,7 +68,10 @@ export class Causeway {
   private pickups = new Map<THREE.Vector2, THREE.Mesh>()
   private pickupModels = new Map<number, THREE.BufferGeometry>()
   private propMaterial!: THREE.MeshBasicMaterial
-  private tanks: THREE.Vector2[] = []
+  private breakables: THREE.Mesh[] = []
+  private solids: THREE.Mesh[] = []
+  private impacts!: Impacts
+  trace = (game: Game) => trace(game, this.solids, this.door)
 
   private sprites: THREE.Sprite[] = []
   private frames = new Map<string, THREE.Texture>()
@@ -105,6 +109,15 @@ export class Causeway {
     )
     this.factory = new Factory(this.scene, this.maps, this.disc)
     this.buildBridge()
+    this.scene.traverse((object) => {
+      if (
+        object instanceof THREE.Mesh &&
+        !object.material.transparent &&
+        !object.parent?.userData.moving
+      )
+        this.solids.push(object)
+    })
+    this.impacts = new Impacts(this.scene, this.maps.gore)
     this.scene.traverse((object) => {
       if (
         object instanceof THREE.Mesh &&
@@ -154,16 +167,14 @@ export class Causeway {
       for (const dir of [1, -1])
         panel('props', pos.x, 1.78, pos.y - dir * 0.41, 1.65, 1.54, dir === 1 ? 0 : PI, 7)
     }
-    for (const item of fixtures) {
-      const { index, size, x, z } = item
-      const angle = index === 2 ? 0 : -Math.sign(x) * (index === 9 ? 1.16 : 0.64)
-      const base = index === 9 ? 0.14 : index === 2 ? 0.07 : 0.02
-      props.push(
-        prop(index, size)
-          .rotateY(angle)
-          .translate(x, -size * base, -z),
-      )
-      if (index === 4) this.tanks.push(new THREE.Vector2(x, z))
+    this.propMaterial = new THREE.MeshBasicMaterial({ map: this.maps.props, vertexColors: true })
+    for (const [id, { index, size, x, z }] of fixtures.entries()) {
+      const mesh = new THREE.Mesh(bake([prop(index, size)]), this.propMaterial)
+      mesh.rotation.y = index === 2 ? 0 : -Math.sign(x) * (index === 9 ? 1.16 : 0.64)
+      mesh.position.set(x, -size * (index === 9 ? 0.14 : index === 2 ? 0.07 : 0.02), -z)
+      mesh.userData.fixture = id
+      this.breakables.push(mesh)
+      this.scene.add(mesh)
     }
     const door = new THREE.Mesh(
       bake([new THREE.BoxGeometry(6.1, 5.6, 0.68)]),
@@ -183,7 +194,7 @@ export class Causeway {
       panel('gore', x, 0.02, z, size, size, 0, i, 1, 1, true)
     }
     props.push(prop(6, 3.2).translate(0, -0.11, -altar))
-    this.propMaterial = new THREE.MeshBasicMaterial({ map: this.maps.props, vertexColors: true })
+
     this.scene.add(new THREE.Mesh(bake(props), this.propMaterial))
     for (const [name, planes] of batches) {
       const material = new THREE.MeshBasicMaterial({
@@ -337,16 +348,29 @@ export class Causeway {
     }
     for (const [pos, model] of this.pickups) {
       if (!game.crates.includes(pos) && !game.cells.includes(pos) && !game.kits.includes(pos)) {
+        if (model.userData.crate !== undefined) this.solids = this.solids.filter((x) => x !== model)
         this.scene.remove(model)
         this.pickups.delete(pos)
       }
     }
-    for (const pos of game.crates) this.pickup(pos, 1, 1.8, -0.07, 0)
+    for (const [id, pos] of game.crates.entries()) {
+      this.pickup(pos, 1, 1.8, -0.07, 0)
+      const mesh = this.pickups.get(pos)!
+      if (mesh.userData.crate === undefined) this.solids.push(mesh)
+      mesh.userData.crate = id
+    }
+    this.impacts.draw(game, this.door.position.y)
     for (const pos of game.cells)
       this.pickup(pos, 14, 0.88, 0.25 + 0.13 * sin(time * 3 + pos.x), time * 1.7)
     for (const pos of game.kits)
       this.pickup(pos, 12, 1.15, 0.24 + 0.08 * sin(time * 3), 0.35 * sin(time * 2))
-    for (const pos of this.tanks) {
+    for (const [id, mesh] of this.breakables.entries()) {
+      const { x, z, index } = fixtures[id]
+      const pos = new THREE.Vector2(x, z)
+      mesh.visible = !game.broken.includes(id)
+      if (!mesh.visible) continue
+      this.shadow(pos, fixtures[id].size)
+      if (index !== 4) continue
       const front = pos.clone().lerp(player, 0.82 / Math.max(0.82, pos.distanceTo(player)))
       this.sprite(
         'effects',

@@ -6,6 +6,7 @@ import type { Game } from './game'
 export class BridgeLighting {
   private time = { value: 0 }
   private charge = { value: 0 }
+  private impact = { value: new THREE.Vector4() }
   private rupture = { value: new THREE.Vector3() }
 
   apply(material: THREE.MeshBasicMaterial) {
@@ -14,6 +15,7 @@ export class BridgeLighting {
         clock: this.time,
         flare: this.charge,
         rupture: this.rupture,
+        impact: this.impact,
       })
       shader.vertexShader =
         'varying vec3 bridgePos;\n' +
@@ -27,6 +29,7 @@ export class BridgeLighting {
        uniform float clock;
        uniform float flare;
        uniform vec3 rupture;
+       uniform vec4 impact;
      ` +
         shader.fragmentShader.replace(
           '#include <opaque_fragment>',
@@ -44,6 +47,8 @@ export class BridgeLighting {
        outgoingLight*=vec3(.62,.66,.92)+lamp*(torch*1.7+.36*overhead);
        outgoingLight+=vec3(.48,.006,.038)*exp(-.76*abs(abs(p.z)-22.))*stone.r;
        outgoingLight+=vec3(1.,.03,.33)*light*(stone.r+.065);
+       vec3 offset=p-impact.xyz;
+       outgoingLight+=vec3(1.,.19,.059)*impact.w/(1.+dot(offset,offset)*6.);
        if(p.y<.09){
          // Glancing light on wet pavers. The stone grain breaks up the reflections.
          vec3 view=normalize(eye);
@@ -63,6 +68,11 @@ export class BridgeLighting {
   update(game: Game) {
     this.time.value = game.time
     this.charge.value = game.power * 0.9 + game.flash * 3.4
+    const last = game.bursts.at(-1)
+    if (last) {
+      const [x, y, z] = last.point
+      this.impact.value.set(x, y, z, 1.8 * Math.exp(-8 * (game.time - last.at)))
+    } else this.impact.value.w = 0
     const boss = game.boss
     this.rupture.value.set(
       boss.aim.x,

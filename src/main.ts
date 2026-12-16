@@ -162,6 +162,7 @@ function begin(saved?: Snapshot) {
   if (start.disabled) return
 
   game = saved ? restore(saved, sound) : new Game(sound)
+  game.trace = scene.trace
   if (!saved) saves.save(game, true)
   sound('select')
   score(game.phase === 'boss' ? 'custodian' : 'causeway')

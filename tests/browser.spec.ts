@@ -109,3 +109,53 @@ for (const verdict of ['keep', 'release'] as const) {
     ).toBe(verdict)
   })
 }
+
+test('shattering a vat exposes the skull behind it and leaves persistent damage', async ({
+  page,
+}) => {
+  const game = new Game(() => {})
+  game.yaw = Math.atan2(3.42, 4.9)
+  const current = capture(game)
+  const key = 'the-last-mercy:census:v1'
+  await page.goto('/')
+  await page.evaluate(
+    ({ key, current }) =>
+      localStorage.setItem(
+        key,
+        JSON.stringify({ version: 1, updatedAt: 1, current, checkpoint: current }),
+      ),
+    { key, current },
+  )
+  await page.reload()
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await page.keyboard.down('Space')
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const flash = document.querySelector<HTMLElement>('#flash')!
+        let count = 0,
+          bright = false
+        const observer = new MutationObserver(() => {
+          const fired = Number(flash.style.opacity) > 0.36
+          if (fired && !bright && ++count === 3) {
+            observer.disconnect()
+            resolve()
+          }
+          bright = fired
+        })
+        observer.observe(flash, { attributes: true, attributeFilter: ['style'] })
+      }),
+  )
+  await page.keyboard.up('Space')
+  await page.keyboard.press('p')
+  const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).current, key)
+  expect(saved.broken).toEqual([6, 1])
+  expect(saved.cells.length).toBeGreaterThan(0)
+  expect(saved.scars.map((s: { cell: number }) => s.cell)).toContain(6)
+  await page.reload()
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await page.keyboard.press('p')
+  expect(
+    await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).current.broken, key),
+  ).toEqual([6, 1])
+})
