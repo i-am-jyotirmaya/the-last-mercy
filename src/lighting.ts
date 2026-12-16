@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { Game } from './game'
 
-// One shared set of uniforms for the whole bridge. Its braziers are six metres
+// One shared set of uniforms for the whole bridge. Its lamps are six metres
 // apart, so a fragment only needs the nearest pair, regardless of bridge length.
 export class BridgeLighting {
   private time = { value: 0 }
@@ -32,20 +32,24 @@ export class BridgeLighting {
           '#include <opaque_fragment>',
           `
        vec3 p=bridgePos;
-       vec3 local=vec3(abs(p.x)-5.1,p.y-1.6,mod(p.z,6.)-3.);
+       float bay=mod(p.z,6.)-3.;
+       vec3 local=vec3(abs(p.x)-5.1,p.y-2.5,bay);
+       vec3 lamp=p.z > -22.? vec3(.13,1.25,1.43) : vec3(2.25,.21,.045);
        float flicker=.91+.06*sin(clock*7.+p.z)+.03*sin(clock*17.-p.z);
        float torch=flicker/(1.+dot(local,local)*.42);
        vec3 eye=cameraPosition-p;
        float light=flare/(1.+dot(eye,eye)*.25);
        vec3 stone=outgoingLight;
-       outgoingLight*=vec3(.62,.68,.91)+torch*vec3(2.4,.68,.19);
+       float overhead=1.-smoothstep(0.,3.,abs(bay));
+       outgoingLight*=vec3(.62,.66,.92)+lamp*(torch*1.7+.36*overhead);
+       outgoingLight+=vec3(.48,.006,.038)*exp(-.76*abs(abs(p.z)-22.))*stone.r;
        outgoingLight+=vec3(1.,.03,.33)*light*(stone.r+.065);
        if(p.y<.09){
          // Glancing light on wet pavers. The stone grain breaks up the reflections.
          vec3 view=normalize(eye);
          float sheen=smoothstep(.02,.24,stone.r)*(1.-abs(view.y));
          float streak=exp(-2.1*abs(abs(p.x)-3.65+stone.g*4.));
-         outgoingLight+=sheen*(vec3(.41,.052,.011)*streak+vec3(.045,.038,.09));
+         outgoingLight+=sheen*(lamp*streak*(.18+.6*overhead)+vec3(.052,.04,.095));
          float d=distance(p.xz,rupture.xy);
          outgoingLight+=vec3(.6,.002,.012)*rupture.z*(1.-smoothstep(1.92,2.15,d));
        }
