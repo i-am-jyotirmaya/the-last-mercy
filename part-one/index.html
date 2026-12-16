@@ -10,8 +10,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#10050b" />
     <title>The Last Mercy · The Census</title>
-    <script type="module" crossorigin src="./assets/index-BSJhpKDs.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-BeWzcvqW.css">
+    <script type="module" crossorigin src="./assets/index-CkwG60No.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-6XJKPa2s.css">
   </head>
   <body>
     <main>
@@ -25,6 +25,12 @@
       </header>
       <div id="screenHint" hidden role="status"></div>
       <canvas id="world" aria-label="The Causeway"></canvas>
+      <section id="film" hidden>
+        <div id="shutter"></div>
+        <p id="filmLabel" class="label"></p>
+        <button id="skip">Skip <span aria-hidden="true">››</span></button>
+        <div id="caption" aria-live="polite"></div>
+      </section>
       <div id="hud" hidden>
         <div id="weapon"><div id="coil"></div></div>
         <div id="flash"></div>
@@ -59,6 +65,7 @@
           <a class="quiet main-menu" href="https://i-am-jyotirmaya.github.io/the-last-mercy/"
             >‹ Main menu</a
           >
+          <button class="quiet" id="replay" hidden>Replay prologue</button>
           <div id="title">
             <h1><span class="ornament">The</span><span>Last</span> <span>Mercy</span></h1>
             <div class="chapter"><i></i> I &nbsp;·&nbsp; The Census <i></i></div>
