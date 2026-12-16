@@ -48,3 +48,12 @@ test('a finished choice survives reload and cannot trigger another part', () => 
     expect(copy.verdict).toBe(verdict)
   }
 })
+
+test('existing saves gain empty damage history', () => {
+  const current = JSON.parse(JSON.stringify(capture(new Game(silent))))
+  delete current.broken
+  delete current.scars
+  const slot = decode(JSON.stringify({ version: 1, updatedAt: 1, current, checkpoint: current }))
+  expect(slot?.current.scars).toEqual([])
+  expect(slot?.checkpoint.broken).toEqual([])
+})

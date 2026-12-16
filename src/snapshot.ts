@@ -7,7 +7,7 @@ import { attacks } from './encounters'
 // Whitelist simulation data. Keep rendering, audio and input objects out of saves.
 const n = z.number()
 const point = z.object({ x: n, y: n })
-const positions = z.array(point).max(16)
+const positions = z.array(point).max(24)
 const vitality = n.int().min(0).max(100)
 const actor = z.object({
   kind: z.enum(['unfinished', 'penitent', 'custodian', 'joined']),

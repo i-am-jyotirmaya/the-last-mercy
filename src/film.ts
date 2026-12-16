@@ -28,9 +28,9 @@ const prologue: Shot[] = [
     seconds: 4.8,
     caption: 'The death certificates kept coming. So did the spare parts.',
     sound: 'murmur',
-    from: [1.6, 3.65, 3.2],
-    to: [0.34, 4.5, 4.8],
-    look: [-1.24, 4.24, 5.63],
+    from: [1.75, 3.65, 2.95],
+    to: [0.76, 4.5, 4.16],
+    look: [-1.24, 4.38, 5.63],
     follow: 0.67,
     fov: 44,
   },
@@ -38,9 +38,9 @@ const prologue: Shot[] = [
     seconds: 4.6,
     caption: 'They took the sick apart and grew new workers from what was left.',
     sound: 'heart',
-    from: [-2, 2.87, 6.87],
-    to: [-2.15, 2.18, 8.27],
-    look: [-5.32, 2.71, 9],
+    from: [-2.18, 2.87, 6.32],
+    to: [-2.74, 2.18, 7.64],
+    look: [-5.32, 2.82, 8.65],
     fov: 47,
   },
   {
@@ -79,7 +79,7 @@ const custodian: Shot[] = [
     from: [0.84, 3.4, 35.1],
     to: [-0.45, 3.49, 36.85],
     look: [0, 3.4, 41],
-    fov: 45,
+    fov: 54,
   },
 ]
 export const reels = { prologue, custodian }
@@ -89,7 +89,10 @@ export class Film {
   index = 0
   elapsed = 0
   time = 0
-  constructor(readonly reel: Reel) {}
+  constructor(
+    readonly reel: Reel,
+    readonly replay = false,
+  ) {}
   get shot() {
     return reels[this.reel][this.index]
   }

@@ -257,7 +257,8 @@ h1 .ornament {
   width: 1.4em;
   height: 1.4em;
 }
-.main-menu {
+.main-menu,
+#replay {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
@@ -270,7 +271,14 @@ h1 .ornament {
   background: #10050be0;
   border: 1px solid #ac8262aa;
 }
-.main-menu:is(:hover, :focus-visible) {
+#replay {
+  left: auto;
+  right: var(--safe);
+  transform: none;
+  font-size: clamp(11px, 1.9vh, 19px);
+}
+.main-menu:is(:hover, :focus-visible),
+#replay:is(:hover, :focus-visible) {
   border-color: var(--gold);
   color: white;
 }

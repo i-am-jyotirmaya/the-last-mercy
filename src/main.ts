@@ -45,6 +45,7 @@ function refreshTitle() {
   const slot = saves.slot
   const status = slot?.current.phase === 'won' ? 'Part One complete' : slot ? 'Saved' : ''
   el('saveStatus').textContent = [status, saves.label].filter(Boolean).join('  ·  ')
+  el('replay').hidden = !slot || start.disabled
   el('fresh').hidden = !slot || slot.current.phase === 'won'
   if (!start.disabled)
     start.textContent = !slot
@@ -124,6 +125,7 @@ function show(next: Screen) {
   if (document.pointerLockElement) document.exitPointerLock()
   if (next === 'film') return
   if (next === 'title') {
+    film = undefined
     score('causeway')
     return
   }
@@ -162,8 +164,13 @@ function show(next: Screen) {
   else if (!help) score(next === 'won' ? 'mercy' : 'lost')
 }
 
-function playScene(reel: Reel) {
-  film = new Film(reel)
+el('replay').onclick = () => {
+  game = new Game(sound)
+  score('prologue')
+  playScene('prologue', true)
+}
+function playScene(reel: Reel, replay = false) {
+  film = new Film(reel, replay)
   el('filmLabel').textContent =
     reel === 'prologue' ? 'Prologue   /   Hallow Works' : 'Line 02   /   The Custodian'
   show('film')
@@ -176,6 +183,11 @@ function showShot(film: Film) {
 }
 function endScene() {
   if (screen !== 'film') return
+  if (film?.replay) {
+    film = undefined
+    show('title')
+    return
+  }
   if (film?.reel === 'prologue') score('causeway')
   film = undefined
   show('playing')
@@ -194,14 +206,14 @@ function begin(saved?: Snapshot) {
   sound('select')
   score(!saved ? 'prologue' : game.phase === 'boss' ? 'custodian' : 'causeway')
   if (full.checked && !el('preference').hidden && !expanded()) void toggleFullscreen()
-  if (game.phase === 'choice') scene.draw(game)
+  if (saved) scene.draw(game)
   if (!saved) playScene('prologue')
   else show(game.phase === 'choice' ? 'choice' : 'playing')
   lastSave = game.time
 }
 function pause() {
   if (screen !== 'playing' && screen !== 'film') return
-  saves.save(game)
+  if (!film) saves.save(game)
   suspend(true)
   sound('pause')
   show('paused')
@@ -264,11 +276,12 @@ window.addEventListener('resize', () => {
 let lastSave = 0
 let last = 0
 function animate(now: number) {
-  const dt = Math.min(0.1, (now - last) / 1000)
+  const elapsed = (now - last) / 1000
+  const dt = Math.min(0.1, elapsed)
   last = now
   if (screen === 'film' && film) {
     const previous = film.index
-    film.advance(dt)
+    film.advance(Math.min(0.5, elapsed))
     if (!film.shot) endScene()
     else {
       if (previous !== film.index) showShot(film)

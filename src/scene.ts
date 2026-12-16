@@ -1,3 +1,4 @@
+import { buildVat } from './vat'
 import type { Film } from './film'
 import { Impacts, trace } from './impacts'
 import { Factory } from './factory'
@@ -70,6 +71,7 @@ export class Causeway {
   private pickups = new Map<THREE.Vector2, THREE.Mesh>()
   private pickupModels = new Map<number, THREE.BufferGeometry>()
   private propMaterial!: THREE.MeshBasicMaterial
+  private jars = new Map<number, ReturnType<typeof buildVat>>()
   private breakables: THREE.Mesh[] = []
   private solids: THREE.Mesh[] = []
   private impacts!: Impacts
@@ -109,13 +111,14 @@ export class Causeway {
         this.maps[name] = map
       }),
     )
-    this.factory = new Factory(this.scene, this.maps, this.disc)
+    this.factory = new Factory(this.scene, this.maps)
     this.buildBridge()
     this.scene.traverse((object) => {
       if (
         object instanceof THREE.Mesh &&
         !object.material.transparent &&
-        !object.parent?.userData.moving
+        !object.parent?.userData.moving &&
+        !object.userData.decoration
       )
         this.solids.push(object)
     })
@@ -171,7 +174,14 @@ export class Causeway {
     }
     this.propMaterial = new THREE.MeshBasicMaterial({ map: this.maps.props, vertexColors: true })
     for (const [id, { index, size, x, z }] of fixtures.entries()) {
-      const mesh = new THREE.Mesh(bake([prop(index, size)]), this.propMaterial)
+      const jar = index === 4 ? buildVat(size, this.propMaterial, this.ash.clock) : undefined
+      if (jar) {
+        this.jars.set(id, jar)
+        jar.glass.userData.fixture = id
+        this.solids.push(jar.glass)
+        jar.skull.userData.decoration = true
+      }
+      const mesh = jar?.vat ?? new THREE.Mesh(bake([prop(index, size)]), this.propMaterial)
       mesh.rotation.y = index === 2 ? 0 : -Math.sign(x) * (index === 9 ? 1.16 : 0.64)
       mesh.position.set(x, -size * (index === 9 ? 0.14 : index === 2 ? 0.07 : 0.02), -z)
       mesh.userData.fixture = id
@@ -281,7 +291,7 @@ export class Causeway {
   draw(game: Game, film?: Film) {
     const { yaw, pitch, player } = game
     const time = game.time + (film?.time ?? 0)
-    this.lighting.update(game)
+    this.lighting.update(game, time)
     this.ash.clock.value = time
     // Avoid vertices exactly on the eye plane at the six-metre floor seams.
     this.camera.position.set(player.x, 1.55 + game.bob, -player.y - 0.002)
@@ -295,7 +305,7 @@ export class Causeway {
     film?.position(this.camera)
     this.camera.updateProjectionMatrix()
     const pulse = 0.5 + 0.5 * sin(time * 2.6)
-    this.factory.animate(time)
+    this.factory.animate(time, this.camera.position)
     this.door.position.y = THREE.MathUtils.smootherstep(game.gateLift, 0, 1) * 6.2
     this.shadowCount = this.used = 0
     for (const [i, { pos }] of registers.entries()) {
@@ -382,20 +392,22 @@ export class Causeway {
     for (const pos of game.kits)
       this.pickup(pos, 12, 1.15, 0.24 + 0.08 * sin(time * 3), 0.35 * sin(time * 2))
     for (const [id, mesh] of this.breakables.entries()) {
-      const { x, z, index } = fixtures[id]
+      const { x, z } = fixtures[id]
       const pos = new THREE.Vector2(x, z)
       mesh.visible = !game.broken.includes(id)
+      const jar = this.jars.get(id)
+      if (jar) {
+        jar.glass.visible = mesh.visible
+        jar.skull.visible = mesh.visible
+        jar.skull.position.y = fixtures[id].size * (0.29 + 0.016 * sin(time * 1.61 + id))
+        jar.skull.rotation.set(
+          0.05 * sin(time * 1.4),
+          0.24 * cos(time * 0.85 + id),
+          0.14 * sin(time + id),
+        )
+      }
       if (!mesh.visible) continue
       this.shadow(pos, fixtures[id].size)
-      if (index !== 4) continue
-      const front = pos.clone().lerp(player, 0.82 / Math.max(0.82, pos.distanceTo(player)))
-      this.sprite(
-        'effects',
-        frame(clips.effects.ash, (time + pos.y) % 1),
-        front,
-        1.65,
-        1.7,
-      ).material.color.setRGB(2, 0.12, 0.85)
     }
     for (const bolt of game.bolts) {
       for (let i = 0; i < 3; i++) {

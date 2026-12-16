@@ -116,7 +116,7 @@ export class Game {
   kills = 0
 
   constructor(private sound: (key: Sound, pan?: number) => void) {
-    this.tell('Hallow has counted its dead for nineteen years. Tonight, one is missing.', 5)
+    this.tell('MERCY-47   /   Return to the intake line for inspection.', 4.5)
   }
 
   get objective() {
@@ -130,7 +130,7 @@ export class Game {
       case 'seal':
         return 'Break the gate seal'
       case 'cross':
-        return 'Enter the sanctuary'
+        return 'Enter Reclamation'
       case 'boss':
         return 'Silence the Custodian'
       case 'heart':
