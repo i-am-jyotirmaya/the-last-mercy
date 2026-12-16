@@ -11,6 +11,7 @@ test('begin, pause, resume, return and restart', async ({ page }) => {
   await expect(page.getByText('Mouse / Arrows')).toBeVisible()
   await page.getByText('Back', { exact: true }).click()
   await page.getByRole('button', { name: 'Begin descent' }).click()
+  await page.locator('#skip').click()
   await expect(page.locator('#objective')).toHaveText('Clear the causeway')
   await page.keyboard.press('p')
   await expect(page.getByText('Paused')).toBeVisible()
@@ -35,6 +36,8 @@ test.describe('touch', () => {
     await expect(page.locator('#rotate')).toBeHidden()
     if (await page.locator('input').isVisible()) await page.locator('input').uncheck()
     await page.getByRole('button', { name: 'Begin descent' }).tap()
+    await expect(page.locator('#caption')).toContainText('Hallow')
+    await page.locator('#skip').tap()
     await expect(page.locator('#reticle')).toHaveClass(/target/)
     const session = await page.context().newCDPSession(page)
     const points = await Promise.all(
@@ -61,6 +64,7 @@ test.describe('touch', () => {
 test('music advances, mutes and pauses, and fullscreen toggles', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Begin descent' }).click()
+  await page.locator('#skip').click()
   const track = page.locator('audio')
   await expect
     .poll(() => track.evaluate((a) => (a as HTMLAudioElement).currentTime))
@@ -158,4 +162,45 @@ test('shattering a vat exposes the skull behind it and leaves persistent damage'
   expect(
     await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).current.broken, key),
   ).toEqual([6, 1])
+})
+
+test('the prologue pauses, resumes and skips without advancing combat', async ({ page }) => {
+  await page.goto('/')
+  await page.locator('#start').click()
+  await expect(page.locator('#filmLabel')).toContainText('Prologue')
+  await page.keyboard.press('p')
+  await expect(page.locator('#dialog h2')).toHaveText('Paused')
+  await page.locator('#continue').click()
+  await expect(page.locator('#film')).toBeVisible()
+  await page.keyboard.press('Space')
+  await expect(page.locator('#hud')).toBeVisible()
+  await expect(page.locator('#health strong')).toHaveText('100')
+})
+
+test('entering reclamation plays the Custodian reveal only on first entry', async ({ page }) => {
+  const game = new Game(() => {})
+  game.phase = 'cross'
+  game.enemies.forEach((e) => (e.health = 0))
+  game.records = [0, 1]
+  game.gateLift = 1
+  game.player.y = 24.1
+  const current = capture(game)
+  await page.goto('/')
+  await page.evaluate(
+    (current) =>
+      localStorage.setItem(
+        'the-last-mercy:census:v1',
+        JSON.stringify({ version: 1, updatedAt: 10, current, checkpoint: current }),
+      ),
+    current,
+  )
+  await page.reload()
+  await page.locator('#start').click()
+  await expect(page.locator('#filmLabel')).toContainText('Custodian')
+  await page.locator('#skip').click()
+  await expect(page.locator('#boss')).toBeVisible()
+  await page.reload()
+  await page.locator('#start').click()
+  await expect(page.locator('#boss')).toBeVisible()
+  await expect(page.locator('#film')).toBeHidden()
 })

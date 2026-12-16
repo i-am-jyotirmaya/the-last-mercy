@@ -8,7 +8,8 @@ import custodian from './assets/custodian.mp3'
 import mercy from './assets/mercy.mp3'
 import lost from './assets/lost.mp3'
 
-const music = { causeway, custodian, mercy, lost }
+import prologue from './assets/prologue.mp3'
+const music = { prologue, causeway, custodian, mercy, lost }
 const sprite = Object.fromEntries(
   Object.entries(cues).map(([name, cue]) => [name, cue.at as [number, number]]),
 )
@@ -73,7 +74,7 @@ export function score(key: keyof typeof music) {
   if (track.getAttribute('src') !== music[key]) track.src = music[key]
   else track.currentTime = 0
   track.loop = key === 'causeway' || key === 'custodian'
-  if (track.loop) {
+  if (track.loop || key === 'prologue') {
     if (!vents.playing()) vents.play()
   } else vents.stop()
   void play()
@@ -86,6 +87,6 @@ export function suspend(paused: boolean) {
     vents.pause()
   } else {
     void play()
-    if (track.loop && !vents.playing()) vents.play()
+    if ((track.loop || track.getAttribute('src') === prologue) && !vents.playing()) vents.play()
   }
 }

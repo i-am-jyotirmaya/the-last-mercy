@@ -1,3 +1,4 @@
+import { Film, type Reel } from './film'
 import { Saves } from './saves'
 import { restore, type Snapshot } from './snapshot'
 import { verdicts, type Verdict } from './census'
@@ -32,7 +33,8 @@ for (let i = 0; i < 48; i++) {
   el('embers').append(spark)
 }
 
-type Screen = 'choice' | 'title' | 'controls' | 'playing' | 'paused' | 'dead' | 'won'
+let film: Film | undefined
+type Screen = 'film' | 'choice' | 'title' | 'controls' | 'playing' | 'paused' | 'dead' | 'won'
 let screen: Screen = 'title'
 let game: Game
 let scene: Causeway
@@ -110,7 +112,8 @@ function show(next: Screen) {
   controls.reset()
   const playing = next === 'playing'
   el('hud').hidden = !playing
-  el('menu').hidden = playing
+  el('film').hidden = next !== 'film'
+  el('menu').hidden = playing || next === 'film'
   el('cover').hidden = next !== 'title' && next !== 'controls'
   el('dialog').hidden = next === 'title'
   el('cover').inert = next !== 'title'
@@ -119,6 +122,7 @@ function show(next: Screen) {
     return
   }
   if (document.pointerLockElement) document.exitPointerLock()
+  if (next === 'film') return
   if (next === 'title') {
     score('causeway')
     return
@@ -158,21 +162,45 @@ function show(next: Screen) {
   else if (!help) score(next === 'won' ? 'mercy' : 'lost')
 }
 
+function playScene(reel: Reel) {
+  film = new Film(reel)
+  el('filmLabel').textContent =
+    reel === 'prologue' ? 'Prologue   /   Hallow Works' : 'Line 02   /   The Custodian'
+  show('film')
+  showShot(film)
+}
+function showShot(film: Film) {
+  el('caption').textContent = film.shot.caption
+  el('shutter').style.opacity = '1'
+  sound(film.shot.sound)
+}
+function endScene() {
+  if (screen !== 'film') return
+  if (film?.reel === 'prologue') score('causeway')
+  film = undefined
+  show('playing')
+  scene.draw(game)
+  drawHUD(game)
+}
+el('skip').onclick = endScene
+
 function begin(saved?: Snapshot) {
+  film = undefined
   if (start.disabled) return
 
   game = saved ? restore(saved, sound) : new Game(sound)
   game.trace = scene.trace
   if (!saved) saves.save(game, true)
   sound('select')
-  score(game.phase === 'boss' ? 'custodian' : 'causeway')
+  score(!saved ? 'prologue' : game.phase === 'boss' ? 'custodian' : 'causeway')
   if (full.checked && !el('preference').hidden && !expanded()) void toggleFullscreen()
   if (game.phase === 'choice') scene.draw(game)
-  show(game.phase === 'choice' ? 'choice' : 'playing')
+  if (!saved) playScene('prologue')
+  else show(game.phase === 'choice' ? 'choice' : 'playing')
   lastSave = game.time
 }
 function pause() {
-  if (screen !== 'playing') return
+  if (screen !== 'playing' && screen !== 'film') return
   saves.save(game)
   suspend(true)
   sound('pause')
@@ -192,7 +220,7 @@ function resume() {
   if (screen === 'paused') {
     suspend(false)
     sound('resume')
-    show('playing')
+    show(film ? 'film' : 'playing')
   } else if (screen === 'controls') show('title')
   else if (screen === 'dead') begin(saves.slot?.checkpoint)
   else begin()
@@ -209,10 +237,15 @@ el('continue').onclick = resume
 el('home').onclick = () => show('title')
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return
+  if (screen === 'film' && ['Space', 'Enter', 'Escape'].includes(e.code)) {
+    e.preventDefault()
+    endScene()
+    return
+  }
   if (e.code === 'KeyM') mute()
   if (e.code === 'KeyF') void toggleFullscreen()
   if (e.code === 'KeyP' || e.code === 'Escape') {
-    if (screen === 'playing') pause()
+    if (screen === 'playing' || screen === 'film') pause()
     else if ((screen === 'paused' && e.code === 'KeyP') || screen === 'controls') resume()
   }
 })
@@ -221,7 +254,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) pause()
 })
 document.addEventListener('pointerlockchange', () => {
-  if (!document.pointerLockElement) pause()
+  if (!document.pointerLockElement && screen === 'playing') pause()
 })
 window.addEventListener('resize', () => {
   scene?.resize()
@@ -233,7 +266,16 @@ let last = 0
 function animate(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000)
   last = now
-  if (screen === 'playing') {
+  if (screen === 'film' && film) {
+    const previous = film.index
+    film.advance(dt)
+    if (!film.shot) endScene()
+    else {
+      if (previous !== film.index) showShot(film)
+      el('shutter').style.opacity = String(film.fade)
+      scene.draw(game, film)
+    }
+  } else if (screen === 'playing') {
     const previous = game.phase
     game.step(controls.read(dt), dt)
     if (game.phase !== previous || game.time - lastSave >= 20) {
@@ -241,7 +283,10 @@ function animate(now: number) {
       saves.save(game, safe)
       lastSave = game.time
     }
-    if (game.phase === 'boss' && previous !== 'boss') score('custodian')
+    if (game.phase === 'boss' && previous !== 'boss') {
+      score('custodian')
+      playScene('custodian')
+    }
     scene.draw(game)
     drawHUD(game)
     if (game.phase === 'choice' || game.phase === 'won' || game.phase === 'dead') show(game.phase)

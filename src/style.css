@@ -866,3 +866,64 @@ body:has(#hud:not([hidden])) header {
     width: clamp(74px, 16vh, 112px);
   }
 }
+
+#film,
+#shutter {
+  position: absolute;
+  inset: 0;
+}
+#film {
+  background:
+    radial-gradient(ellipse, transparent 30%, #05010ab8),
+    linear-gradient(#050309 0 9%, transparent 9% 78%, #050309 91%);
+  box-shadow: inset 0 0 14vh #050309;
+}
+#shutter {
+  background: #050309;
+  pointer-events: none;
+}
+#filmLabel,
+#caption {
+  position: absolute;
+  text-align: center;
+  left: 18%;
+  right: 18%;
+}
+#filmLabel {
+  top: 4.5%;
+  transform: translateY(-50%);
+  font-size: clamp(11px, 1.84vh, 23px);
+}
+#caption {
+  bottom: 5.9%;
+  font:
+    600 clamp(17px, 3.15vh, 37px)/1.2 'Barlow Condensed',
+    sans-serif;
+  letter-spacing: 0.025em;
+  text-shadow:
+    0 2px 6px #000,
+    0 0 14px #100104;
+}
+#skip {
+  position: absolute;
+  top: 2%;
+  right: var(--safe);
+  min-height: 44px;
+  padding: 0 1em;
+  font-size: clamp(13px, 2.1vh, 22px);
+  text-shadow: 0 2px 4px #000;
+}
+#skip span {
+  color: var(--gold);
+  font-size: 1.5em;
+}
+@media (max-height: 520px) {
+  #caption {
+    left: 9%;
+    right: 9%;
+  }
+  #filmLabel {
+    left: 26%;
+    right: 23%;
+  }
+}

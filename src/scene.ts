@@ -1,3 +1,4 @@
+import type { Film } from './film'
 import { Impacts, trace } from './impacts'
 import { Factory } from './factory'
 import { BridgeLighting, ashField } from './lighting'
@@ -277,20 +278,22 @@ export class Causeway {
     this.shadow(pos, size)
   }
 
-  draw(game: Game) {
-    const { time, yaw, pitch, player } = game
+  draw(game: Game, film?: Film) {
+    const { yaw, pitch, player } = game
+    const time = game.time + (film?.time ?? 0)
     this.lighting.update(game)
     this.ash.clock.value = time
     // Avoid vertices exactly on the eye plane at the six-metre floor seams.
     this.camera.position.set(player.x, 1.55 + game.bob, -player.y - 0.002)
     this.camera.fov = 64 + game.velocity.length() * 0.32 + game.flash * 0.75
-    this.camera.updateProjectionMatrix()
     this.camera.rotation.set(
       pitch + game.flash * 0.019,
       -yaw,
       game.damage * 0.032 - game.lean,
       'YXZ',
     )
+    film?.position(this.camera)
+    this.camera.updateProjectionMatrix()
     const pulse = 0.5 + 0.5 * sin(time * 2.6)
     this.factory.animate(time)
     this.door.position.y = THREE.MathUtils.smootherstep(game.gateLift, 0, 1) * 6.2
@@ -320,7 +323,7 @@ export class Causeway {
             ? frame(actor.attack, anticipation * 0.32)
             : moving
               ? frame(actor.move, gait)
-              : frame(actor.idle, Math.max(0, age) + Math.abs(foe.seed))
+              : frame(actor.idle, Math.max(0, age) + (film?.time ?? 0) + Math.abs(foe.seed))
       this.shadow(pos, size)
       const hover = foe === game.boss ? 0.52 : kind === 'penitent' ? 0.12 : 0
       const float = health && hover ? hover * (1 + 0.44 * sin(time * 3 + foe.seed)) : -0.035
