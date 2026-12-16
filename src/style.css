@@ -257,6 +257,23 @@ h1 .ornament {
   width: 1.4em;
   height: 1.4em;
 }
+.main-menu {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 3vh;
+  margin: 0;
+  padding: 0 1em;
+  display: flex;
+  align-items: center;
+  text-decoration: none;
+  background: #10050be0;
+  border: 1px solid #ac8262aa;
+}
+.main-menu:is(:hover, :focus-visible) {
+  border-color: var(--gold);
+  color: white;
+}
 #preference {
   position: absolute;
   bottom: max(4.2vh, env(safe-area-inset-bottom));

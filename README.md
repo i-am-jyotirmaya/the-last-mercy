@@ -4,7 +4,7 @@
 
 Hallow went silent nineteen years ago. Now MERCY-47 hears a second heartbeat.
 
-[Play Part One · The Census](https://i-am-jyotirmaya.github.io/the-last-mercy/part-one/) · [Original demo](https://i-am-jyotirmaya.github.io/the-last-mercy/)
+[Play Part One · The Census](https://i-am-jyotirmaya.github.io/the-last-mercy/part-one/) · [Main menu and demo](https://i-am-jyotirmaya.github.io/the-last-mercy/)
 
 Read Admissions and Burials in either order. Survive each recall, break the seal and evade the Custodian. A decision at the altar ends Part One. See the [chapter outline](CHAPTER.md) for the remaining parts. Expect stylized gore, body horror and flashing light.
 
