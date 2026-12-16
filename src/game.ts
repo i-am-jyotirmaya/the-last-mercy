@@ -5,7 +5,7 @@ import { MathUtils, Vector2 } from 'three'
 import clips from './clips.json' with { type: 'json' }
 import type sounds from './sounds.json'
 
-type Creature = 'unfinished' | 'penitent' | 'custodian'
+type Creature = 'joined' | 'unfinished' | 'penitent' | 'custodian'
 export type Phase =
   'record' | 'defend' | 'choice' | 'hunt' | 'seal' | 'cross' | 'boss' | 'heart' | 'won' | 'dead'
 type Sound = keyof typeof sounds
@@ -89,7 +89,7 @@ export class Game {
   enemies = [
     enemy('unfinished', 0, 6, 2.65, 2, 1.1),
     enemy('penitent', 2.45, 10, 2.85, 3, 0.72),
-    enemy('unfinished', -2.7, 13, 2.65, 2, 1.3),
+    enemy('unfinished', -2.7, 13, 2.31, 2, 1.57),
   ]
   boss = enemy('custodian', 0, 41, 5.1, 12, 0.68)
   kits = [new Vector2(-2.6, 6.5), new Vector2(2.2, 27)]
@@ -196,6 +196,11 @@ export class Game {
     this.sound(healing ? 'health' : 'confirm')
   }
 
+  get groundAttack() {
+    return this.enemies.find(
+      (e) => e.health && e.attack > 0 && (e.pattern === 'slam' || e.pattern === 'rupture'),
+    )
+  }
   get weaponFrame() {
     if (this.cooldown > 0) {
       const t = recovery - this.cooldown
@@ -304,6 +309,11 @@ export class Game {
     this.hit = 1
     foe.health--
     foe.hurt = 0.22
+    if (foe !== this.boss && !foe.attack)
+      foe.velocity.addScaledVector(
+        foe.pos.clone().sub(this.player).normalize(),
+        foe.kind === 'joined' ? 0.55 : 1.6,
+      )
     const pos = foe.pos.clone().lerp(this.player, 0.12)
     this.effects.push({
       kind: foe === this.boss ? 'plasma' : 'blood',
@@ -367,9 +377,9 @@ export class Game {
       enemy('unfinished', -side * 2.7, 9, 2.65, 2, 1.65),
       enemy('penitent', -side * 2.75, 18, 2.85, 3, 1),
     ]
-    if (this.records.length === 2) reinforcements.push(enemy('unfinished', 0, 3, 2.65, 3, 1.9))
-    for (const foe of reinforcements) {
-      foe.age = -2.5
+    if (this.records.length === 2) reinforcements.push(enemy('joined', 0, 18.8, 3.38, 5, 1.38))
+    for (const [i, foe] of reinforcements.entries()) {
+      foe.age = -0.74 - i * 0.48
       this.effects.push({ kind: 'portal', pos: foe.pos.clone(), height: 1.35, age: 0 })
     }
     this.enemies.push(...reinforcements)
@@ -394,7 +404,7 @@ export class Game {
     foe.hurt = Math.max(0, foe.hurt - dt)
     const wake = 0.25 + Math.abs(sin(foe.seed)) * 0.85
     if (foe.age >= wake && foe.age - dt < wake) this.sound(`${foe.kind}-alert`, this.pan(foe.pos))
-    if (foe.age < 2) return
+    if (foe.age < 1.25 + wake * 0.68) return
     foe.cooldown -= dt
     const boss = foe === this.boss
     const delta = this.player.clone().sub(foe.pos)
@@ -417,7 +427,7 @@ export class Game {
       this.resolveProps(foe.pos)
       foe.pos.clamp(new Vector2(-4.1, -3), new Vector2(4.1, gate - 1.4))
     }
-    const reach = boss ? 19 : foe.kind === 'penitent' ? 8 : 3.1
+    const reach = boss ? 19 : foe.kind === 'penitent' ? 9 : foe.kind === 'joined' ? 4.75 : 3.1
     if (foe.cooldown > 0 || foe.hurt > 0 || distance > reach) return
     foe.pattern = nextAttack(foe, distance)
     foe.aim.copy(this.player)
@@ -427,7 +437,7 @@ export class Game {
     foe.cooldown = attack.rest * (boss && foe.health <= 6 ? 0.84 : 1)
     foe.casts++
     this.sound(`${foe.kind}-attack`, this.pan(foe.pos))
-    if (foe.pattern === 'rupture') this.tell('Move out of the red circle.', attack.windup)
+    if (foe.pattern === 'slam') this.tell('The Joined  /  Move clear', attack.windup)
   }
 
   private release(foe: Enemy) {
@@ -435,6 +445,14 @@ export class Game {
     if (pattern === 'swipe' || pattern === 'lunge') {
       if (pos.distanceTo(this.player) < 2 && aim.distanceTo(this.player) < 1.6)
         this.hurt(pattern === 'lunge' ? 16 : 12)
+      return
+    }
+    if (pattern === 'slam') {
+      this.sound('gate', this.pan(aim))
+      this.stain(aim, 6, 2.95)
+      this.burst(aim, 0.2, 6, 2)
+      this.effects.push({ kind: 'cinders', pos: aim.clone(), height: 0.42, age: 0 })
+      if (aim.distanceTo(this.player) < 2.15) this.hurt(21)
       return
     }
     if (pattern === 'rupture') {
@@ -479,7 +497,7 @@ export class Game {
     for (const foe of this.enemies) {
       if (!foe.health) continue
       const away = this.player.clone().sub(foe.pos)
-      const gap = foe === this.boss ? 2.8 : 1.12
+      const gap = foe === this.boss ? 2.8 : foe.kind === 'joined' ? 1.6 : 1.12
       if (away.length() < gap) this.player.copy(foe.pos).add(away.setLength(gap))
     }
     this.resolveProps(this.player)

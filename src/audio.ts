@@ -1,5 +1,7 @@
 import { Howl, Howler } from 'howler'
 import cues from './sounds.json'
+import joinedUrl from './assets/joined.mp3'
+import ventsUrl from './assets/vents.mp3'
 import effectsUrl from './assets/effects.mp3'
 import causeway from './assets/causeway.mp3'
 import custodian from './assets/custodian.mp3'
@@ -11,6 +13,8 @@ const sprite = Object.fromEntries(
   Object.entries(cues).map(([name, cue]) => [name, cue.at as [number, number]]),
 )
 const effects = new Howl({ src: [effectsUrl], sprite })
+const joined = new Howl({ src: [joinedUrl], sprite })
+const vents = new Howl({ src: [ventsUrl], loop: true, volume: 0.29 })
 // Reuse one media element so chapter changes keep the original user gesture.
 const track = document.body.appendChild(new Audio())
 track.preload = 'auto'
@@ -45,22 +49,23 @@ export function toggleMute() {
 const variations = [0.95, 1.05, 0.99, 1.08, 0.92, 1.01]
 const takes = new Map<string, number>()
 export function sound(name: keyof typeof cues, pan = 0) {
-  const id = effects.play(name)
+  const bank = name.startsWith('joined-') ? joined : effects
+  const id = bank.play(name)
   const take = takes.get(name) ?? 0
   takes.set(name, (take + 1) % variations.length)
-  const creature = /^(unfinished|penitent|custodian)-/.test(name)
+  const creature = /^(unfinished|penitent|custodian|joined)-/.test(name)
   if (creature || name.startsWith('pulsar') || name.startsWith('step')) {
     const rate = variations[take]
-    effects.rate(creature ? 1 + (rate - 1) * 2 : rate, id)
+    bank.rate(creature ? 1 + (rate - 1) * 2 : rate, id)
     if (name.endsWith('-attack') && take % 2 === 1) {
-      const echo = effects.play(name)
-      effects.rate(0.68, echo)
-      effects.volume(0.13, echo)
-      if (Howler.usingWebAudio) effects.stereo(pan * 0.5, echo)
+      const echo = bank.play(name)
+      bank.rate(0.68, echo)
+      bank.volume(0.13, echo)
+      if (Howler.usingWebAudio) bank.stereo(pan * 0.5, echo)
     }
   }
-  effects.volume(cues[name].volume * 0.8, id)
-  if (Howler.usingWebAudio) effects.stereo(pan * 0.75, id)
+  bank.volume(cues[name].volume * 0.8, id)
+  if (Howler.usingWebAudio) bank.stereo(pan * 0.75, id)
 }
 
 export function score(key: keyof typeof music) {
@@ -68,11 +73,19 @@ export function score(key: keyof typeof music) {
   if (track.getAttribute('src') !== music[key]) track.src = music[key]
   else track.currentTime = 0
   track.loop = key === 'causeway' || key === 'custodian'
+  if (track.loop) {
+    if (!vents.playing()) vents.play()
+  } else vents.stop()
   void play()
 }
 
 export function suspend(paused: boolean) {
   suspended = paused
-  if (paused) track.pause()
-  else void play()
+  if (paused) {
+    track.pause()
+    vents.pause()
+  } else {
+    void play()
+    if (track.loop && !vents.playing()) vents.play()
+  }
 }

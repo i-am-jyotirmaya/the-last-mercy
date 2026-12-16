@@ -10,7 +10,7 @@ const point = z.object({ x: n, y: n })
 const positions = z.array(point).max(16)
 const vitality = n.int().min(0).max(100)
 const actor = z.object({
-  kind: z.enum(['unfinished', 'penitent', 'custodian']),
+  kind: z.enum(['unfinished', 'penitent', 'custodian', 'joined']),
   pos: point,
   velocity: point,
   aim: point,

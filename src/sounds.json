@@ -222,5 +222,33 @@
       2400
     ],
     "volume": 0.24
+  },
+  "joined-alert": {
+    "at": [
+      0,
+      1420
+    ],
+    "volume": 0.62
+  },
+  "joined-attack": {
+    "at": [
+      1420,
+      480
+    ],
+    "volume": 0.62
+  },
+  "joined-hurt": {
+    "at": [
+      1900,
+      320
+    ],
+    "volume": 0.62
+  },
+  "joined-death": {
+    "at": [
+      2220,
+      1260
+    ],
+    "volume": 0.62
   }
 }

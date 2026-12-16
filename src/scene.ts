@@ -20,6 +20,7 @@ const images = import.meta.glob<string>(
 const grids: Record<string, number> = {
   gore: 3,
   props: 4,
+  joined: 4,
   unfinished: 4,
   penitent: 4,
   custodian: 4,
@@ -227,6 +228,7 @@ export class Causeway {
     }
     sprite.material.map = map
     sprite.material.rotation = 0
+    sprite.material.opacity = 1
     sprite.visible = true
     sprite.position.set(pos.x, y, -pos.y)
     sprite.scale.setScalar(size)
@@ -297,17 +299,18 @@ export class Causeway {
       if (!game.records.includes(i))
         this.sprite('effects', frame(clips.effects.portal, time), pos, 2.8, 0.83 + 0.08 * pulse)
     }
-    const boss = game.boss
-    this.danger.visible = boss.health > 0 && boss.attack > 0 && boss.pattern === 'rupture'
-    if (this.danger.visible) {
-      this.danger.position.set(boss.aim.x, 0.08, -boss.aim.y)
+    const ground = game.groundAttack
+    this.danger.visible = !!ground
+    if (ground) {
+      this.danger.position.set(ground.aim.x, 0.084, -ground.aim.y)
       this.danger.material.opacity = 0.73 + 0.25 * sin(time * 23)
     }
     for (const foe of game.enemies) {
       const { health, death, hurt, attack, age, pos, size, kind } = foe
       const actor = clips.unfinished
       const anticipation = attack > 0 ? 1 - attack / attacks[foe.pattern].windup : 0
-      const gait = foe.stride * 0.62
+      const heavy = kind === 'joined'
+      const gait = foe.stride * (heavy ? 0.32 : 0.52) + Math.abs(foe.seed % 0.42)
       const moving = foe.velocity.length() > 0.18
       const index = !health
         ? frame(actor.death, death)
@@ -319,10 +322,21 @@ export class Causeway {
               ? frame(actor.move, gait)
               : frame(actor.idle, Math.max(0, age) + Math.abs(foe.seed))
       this.shadow(pos, size)
-      const float = health && foe === game.boss ? 0.52 + sin(time * 3) * 0.19 : -0.035
+      const hover = foe === game.boss ? 0.52 : kind === 'penitent' ? 0.12 : 0
+      const float = health && hover ? hover * (1 + 0.44 * sin(time * 3 + foe.seed)) : -0.035
       const sprite = this.sprite(kind, index, pos, size * 0.5 + float, size)
       if (health) {
-        const lift = moving ? Math.abs(sin((gait * PI) / 0.21)) * 0.055 : 0
+        const step = sin((gait * PI) / 0.21)
+        const lift = moving && !hover ? Math.abs(step) * (heavy ? 0.083 : 0.054) : 0
+        const emerge = THREE.MathUtils.smoothstep(age, -1.1, -0.42)
+        sprite.material.opacity = 0.18 + emerge * 0.82
+        sprite.position.y -= 0.58 * (1 - emerge)
+        const sway = cos((gait * PI) / 0.21) * (heavy ? 0.088 : 0.046)
+        if (moving) {
+          sprite.position.x += sway * cos(yaw)
+          sprite.position.z += sway * sin(yaw)
+        }
+        if (kind === 'unfinished' && foe.size < 2.5) sprite.material.color.setRGB(1.26, 0.66, 0.61)
         const breath = sin(time * 3 + foe.seed) * 0.012
         const stretch = breath + 0.055 * sin(anticipation * PI) - hurt * 0.26
         sprite.scale.y = size * (1 + stretch)
@@ -336,7 +350,7 @@ export class Causeway {
           )
       }
       if (hurt > 0.14) sprite.material.color.setRGB(2, 0.65, 0.65)
-      if (attack > 0 && kind !== 'unfinished') {
+      if (health && attack > 0 && (kind === 'penitent' || kind === 'custodian')) {
         this.sprite(
           'effects',
           frame(clips.effects.plasma, time % 0.44),

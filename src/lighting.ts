@@ -73,12 +73,9 @@ export class BridgeLighting {
       const [x, y, z] = last.point
       this.impact.value.set(x, y, z, 1.8 * Math.exp(-8 * (game.time - last.at)))
     } else this.impact.value.w = 0
-    const boss = game.boss
-    this.rupture.value.set(
-      boss.aim.x,
-      -boss.aim.y,
-      boss.health && boss.pattern === 'rupture' && boss.attack > 0 ? 1 - boss.attack * 0.62 : 0,
-    )
+    const strike = game.groundAttack
+    if (strike) this.rupture.value.set(strike.aim.x, -strike.aim.y, 1 - strike.attack * 0.62)
+    else this.rupture.value.z = 0
   }
 }
 
