@@ -715,3 +715,29 @@ body:has(#hud:not([hidden])) header {
     right: var(--safe);
   }
 }
+
+.story {
+  display: grid;
+  place-items: center;
+  margin: 6vh 0 max(14px, 2.6vh);
+  color: inherit;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+.story:is(:hover, :focus-visible) {
+  filter: brightness(1.28);
+  outline-color: #ffe9bd;
+}
+#start {
+  background: linear-gradient(#28151aeb, #10050bf5);
+  box-shadow: inset 0 0 0 3px #09040b;
+  border-color: var(--gold);
+}
+@media (max-height: 440px) {
+  #title h1 {
+    font-size: 12vh;
+  }
+  .story {
+    margin-top: 4vh;
+  }
+}

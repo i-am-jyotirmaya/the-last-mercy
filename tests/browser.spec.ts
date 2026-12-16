@@ -4,10 +4,14 @@ test('begin, pause, resume, return and restart', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto('/')
+  await expect(page.getByRole('link', { name: 'Story Mode' })).toHaveAttribute(
+    'href',
+    'https://i-am-jyotirmaya.github.io/the-last-mercy/part-one/',
+  )
   await page.getByRole('button', { name: 'Controls' }).click()
   await expect(page.getByText('Mouse / Arrows')).toBeVisible()
   await page.getByText('Back', { exact: true }).click()
-  await page.getByRole('button', { name: 'Begin descent' }).click()
+  await page.getByRole('button', { name: 'Play Demo' }).click()
   await expect(page.locator('#objective')).toHaveText('Clear the causeway')
   await page.keyboard.press('p')
   await expect(page.getByText('Paused')).toBeVisible()
@@ -15,7 +19,7 @@ test('begin, pause, resume, return and restart', async ({ page }) => {
   await expect(page.locator('#hud')).toBeVisible()
   await page.keyboard.press('p')
   await page.getByText('Return to title').click()
-  await page.getByRole('button', { name: 'Begin descent' }).click()
+  await page.getByRole('button', { name: 'Play Demo' }).click()
   await expect(page.locator('#health strong')).toHaveText('100')
   expect(errors).toEqual([])
 })
@@ -30,7 +34,7 @@ test.describe('touch', () => {
     await page.setViewportSize({ width: 844, height: 390 })
     await expect(page.locator('#rotate')).toBeHidden()
     if (await page.locator('input').isVisible()) await page.locator('input').uncheck()
-    await page.getByRole('button', { name: 'Begin descent' }).tap()
+    await page.getByRole('button', { name: 'Play Demo' }).tap()
     await expect(page.locator('#reticle')).toHaveClass(/target/)
     const session = await page.context().newCDPSession(page)
     const points = await Promise.all(
@@ -56,7 +60,7 @@ test.describe('touch', () => {
 
 test('music advances, mutes and pauses, and fullscreen toggles', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Begin descent' }).click()
+  await page.getByRole('button', { name: 'Play Demo' }).click()
   const track = page.locator('audio')
   await expect
     .poll(() => track.evaluate((a) => (a as HTMLAudioElement).currentTime))

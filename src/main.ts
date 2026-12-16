@@ -202,7 +202,7 @@ async function load() {
   try {
     scene = new Causeway(el('world') as HTMLCanvasElement)
     await scene.load()
-    start.textContent = 'Begin descent'
+    start.textContent = 'Play Demo'
     start.disabled = false
     requestAnimationFrame(animate)
   } catch (error) {
